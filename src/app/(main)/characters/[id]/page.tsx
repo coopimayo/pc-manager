@@ -1,0 +1,456 @@
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft, Heart, Shield, Zap, Wind, Star } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Progress } from "@/components/ui/progress";
+import type {
+  Character,
+  CharacterClass,
+  Class,
+  Subclass,
+  Species,
+  Background,
+  SkillProficiency,
+  Skill,
+  AbilityScore,
+  ProficiencyLevel,
+} from "@/generated/prisma/client";
+
+type CharDetail = Character & {
+  classes: (CharacterClass & { class: Class; subclass: Subclass | null })[];
+  species: Species | null;
+  background: Background | null;
+  skillProficiencies: SkillProficiency[];
+};
+
+const SKILL_ABILITY: Record<Skill, AbilityScore> = {
+  ACROBATICS: "DEX",
+  ANIMAL_HANDLING: "WIS",
+  ARCANA: "INT",
+  ATHLETICS: "STR",
+  DECEPTION: "CHA",
+  HISTORY: "INT",
+  INSIGHT: "WIS",
+  INTIMIDATION: "CHA",
+  INVESTIGATION: "INT",
+  MEDICINE: "WIS",
+  NATURE: "INT",
+  PERCEPTION: "WIS",
+  PERFORMANCE: "CHA",
+  PERSUASION: "CHA",
+  RELIGION: "INT",
+  SLEIGHT_OF_HAND: "DEX",
+  STEALTH: "DEX",
+  SURVIVAL: "WIS",
+};
+
+const SKILL_LABELS: Record<Skill, string> = {
+  ACROBATICS: "Acrobatics",
+  ANIMAL_HANDLING: "Animal Handling",
+  ARCANA: "Arcana",
+  ATHLETICS: "Athletics",
+  DECEPTION: "Deception",
+  HISTORY: "History",
+  INSIGHT: "Insight",
+  INTIMIDATION: "Intimidation",
+  INVESTIGATION: "Investigation",
+  MEDICINE: "Medicine",
+  NATURE: "Nature",
+  PERCEPTION: "Perception",
+  PERFORMANCE: "Performance",
+  PERSUASION: "Persuasion",
+  RELIGION: "Religion",
+  SLEIGHT_OF_HAND: "Sleight of Hand",
+  STEALTH: "Stealth",
+  SURVIVAL: "Survival",
+};
+
+const ABILITY_LABELS: Record<AbilityScore, string> = {
+  STR: "Strength",
+  DEX: "Dexterity",
+  CON: "Constitution",
+  INT: "Intelligence",
+  WIS: "Wisdom",
+  CHA: "Charisma",
+};
+
+function abilityMod(score: number) {
+  return Math.floor((score - 10) / 2);
+}
+
+function fmtMod(mod: number) {
+  return mod >= 0 ? `+${mod}` : String(mod);
+}
+
+function profBonus(level: number) {
+  return Math.ceil(level / 4) + 1;
+}
+
+function totalLevel(classes: CharDetail["classes"]) {
+  return classes.reduce((sum, c) => sum + c.level, 0);
+}
+
+function computeMaxHp(classes: CharDetail["classes"], conMod: number) {
+  if (!classes.length) return 1;
+  const sorted = [...classes].sort((a, b) => a.classOrder - b.classOrder);
+  let hp = sorted[0].class.hitDie + conMod;
+  for (const cc of sorted) {
+    const startLevel = cc === sorted[0] ? 1 : 0;
+    const rolled: number[] = JSON.parse(cc.hpPerLevel as string);
+    for (let i = startLevel; i < cc.level; i++) {
+      hp += (rolled[i] ?? Math.floor(cc.class.hitDie / 2) + 1) + conMod;
+    }
+  }
+  return Math.max(1, hp);
+}
+
+function formatAlignment(alignment: string) {
+  return alignment
+    .split("_")
+    .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
+function profIcon(level: ProficiencyLevel | undefined) {
+  if (!level || level === "NONE") return "○";
+  if (level === "HALF") return "◑";
+  if (level === "PROFICIENT") return "●";
+  return "◆";
+}
+
+export const dynamic = "force-dynamic";
+
+export default async function CharacterPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+
+  const character = (await prisma.character.findUnique({
+    where: { id },
+    include: {
+      classes: {
+        include: { class: true, subclass: true },
+        orderBy: { classOrder: "asc" },
+      },
+      species: true,
+      background: true,
+      skillProficiencies: true,
+    },
+  })) as CharDetail | null;
+
+  if (!character) notFound();
+
+  const level = totalLevel(character.classes);
+  const pb = profBonus(level);
+
+  const scores: Record<AbilityScore, number> = {
+    STR: character.baseStr,
+    DEX: character.baseDex,
+    CON: character.baseCon,
+    INT: character.baseInt,
+    WIS: character.baseWis,
+    CHA: character.baseCha,
+  };
+  const mods = Object.fromEntries(
+    Object.entries(scores).map(([k, v]) => [k, abilityMod(v)])
+  ) as Record<AbilityScore, number>;
+
+  const maxHp = character.maxHpOverride ?? computeMaxHp(character.classes, mods.CON);
+  const hpPct = Math.min(100, Math.max(0, (character.currentHp / maxHp) * 100));
+  const speed = character.speedOverride ?? character.species?.speed ?? 30;
+
+  const saveProficiencies = JSON.parse(
+    character.savingThrowProficiencies
+  ) as AbilityScore[];
+
+  const skillMap = Object.fromEntries(
+    character.skillProficiencies.map((sp) => [sp.skill, sp.level])
+  ) as Partial<Record<Skill, ProficiencyLevel>>;
+
+  function skillBonus(skill: Skill) {
+    const base = mods[SKILL_ABILITY[skill]];
+    const prof = skillMap[skill];
+    if (prof === "HALF") return base + Math.floor(pb / 2);
+    if (prof === "PROFICIENT") return base + pb;
+    if (prof === "EXPERTISE") return base + pb * 2;
+    return base;
+  }
+
+  const classLabel =
+    character.classes.length > 0
+      ? character.classes
+          .map(
+            (c) =>
+              `${c.class.name} ${c.level}${c.subclass ? ` (${c.subclass.name})` : ""}`
+          )
+          .join(" / ")
+      : "No class";
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div>
+        <Link
+          href="/dashboard"
+          className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          All Characters
+        </Link>
+
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold">{character.name}</h1>
+            <p className="mt-1 text-muted-foreground">{classLabel}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="secondary">
+              {character.rulesEdition === "EDITION_2024" ? "2024 PHB" : "5e 2014"}
+            </Badge>
+            {level > 0 && <Badge>Level {level}</Badge>}
+            {character.inspiration && (
+              <Badge variant="outline" className="gap-1">
+                <Star className="h-3 w-3" /> Inspired
+              </Badge>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          {character.species && <span>{character.species.name}</span>}
+          {character.background && (
+            <span>{character.background.name} background</span>
+          )}
+          {character.alignment && (
+            <span>{formatAlignment(character.alignment)}</span>
+          )}
+        </div>
+      </div>
+
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="skills">Skills</TabsTrigger>
+          <TabsTrigger value="spells">Spells</TabsTrigger>
+          <TabsTrigger value="inventory">Inventory</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="space-y-4">
+          {/* Ability scores */}
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+            {(Object.entries(scores) as [AbilityScore, number][]).map(
+              ([ability, score]) => (
+                <Card key={ability} className="text-center">
+                  <CardHeader className="p-2 pb-0">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      {ability}
+                    </p>
+                  </CardHeader>
+                  <CardContent className="p-2 pt-1">
+                    <p className="text-2xl font-bold">{fmtMod(mods[ability])}</p>
+                    <p className="text-xs text-muted-foreground">{score}</p>
+                  </CardContent>
+                </Card>
+              )
+            )}
+          </div>
+
+          {/* Combat stats */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Card>
+              <CardHeader className="px-4 pb-1 pt-3">
+                <CardTitle className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <Heart className="h-3.5 w-3.5" /> Hit Points
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4 pb-3">
+                <p className="text-2xl font-bold">
+                  {character.currentHp}
+                  <span className="text-sm font-normal text-muted-foreground">
+                    {" "}/ {maxHp}
+                  </span>
+                </p>
+                {character.tempHp > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    +{character.tempHp} temp
+                  </p>
+                )}
+                <Progress value={hpPct} className="mt-2" />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="px-4 pb-1 pt-3">
+                <CardTitle className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <Shield className="h-3.5 w-3.5" /> Armor Class
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4 pb-3">
+                <p className="text-2xl font-bold">
+                  {10 + mods.DEX + character.armorClassBonus}
+                </p>
+                <p className="text-xs text-muted-foreground">Unarmored</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="px-4 pb-1 pt-3">
+                <CardTitle className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <Zap className="h-3.5 w-3.5" /> Initiative
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4 pb-3">
+                <p className="text-2xl font-bold">
+                  {fmtMod(mods.DEX + character.initiativeBonus)}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="px-4 pb-1 pt-3">
+                <CardTitle className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <Wind className="h-3.5 w-3.5" /> Speed
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4 pb-3">
+                <p className="text-2xl font-bold">{speed}</p>
+                <p className="text-xs text-muted-foreground">ft.</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Saving throws + passives */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Saving Throws</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1.5">
+                {(Object.keys(scores) as AbilityScore[]).map((ability) => {
+                  const isProficient = saveProficiencies.includes(ability);
+                  const bonus = isProficient
+                    ? mods[ability] + pb
+                    : mods[ability];
+                  return (
+                    <div
+                      key={ability}
+                      className="flex items-center justify-between text-sm"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={
+                            isProficient
+                              ? "text-primary"
+                              : "text-muted-foreground"
+                          }
+                        >
+                          {isProficient ? "●" : "○"}
+                        </span>
+                        <span>{ABILITY_LABELS[ability]}</span>
+                      </div>
+                      <span className="font-medium tabular-nums">
+                        {fmtMod(bonus)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Proficiency & Passives</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Proficiency Bonus</span>
+                  <span className="font-bold">{fmtMod(pb)}</span>
+                </div>
+                <Separator />
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Passive Perception</span>
+                  <span className="font-medium tabular-nums">
+                    {10 + skillBonus("PERCEPTION")}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">
+                    Passive Investigation
+                  </span>
+                  <span className="font-medium tabular-nums">
+                    {10 + skillBonus("INVESTIGATION")}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Passive Insight</span>
+                  <span className="font-medium tabular-nums">
+                    {10 + skillBonus("INSIGHT")}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="skills">
+          <Card>
+            <CardContent className="pt-4">
+              <div className="grid gap-1 sm:grid-cols-2">
+                {(Object.keys(SKILL_LABELS) as Skill[]).map((skill) => {
+                  const prof = skillMap[skill];
+                  const bonus = skillBonus(skill);
+                  return (
+                    <div
+                      key={skill}
+                      className="flex items-center justify-between rounded-md px-2 py-1 text-sm hover:bg-muted/50"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={
+                            prof && prof !== "NONE"
+                              ? "text-primary"
+                              : "text-muted-foreground"
+                          }
+                        >
+                          {profIcon(prof)}
+                        </span>
+                        <span>{SKILL_LABELS[skill]}</span>
+                        <span className="text-xs text-muted-foreground">
+                          ({SKILL_ABILITY[skill]})
+                        </span>
+                      </div>
+                      <span className="font-medium tabular-nums">
+                        {fmtMod(bonus)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="spells">
+          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16 text-center">
+            <p className="text-muted-foreground">
+              Spell management coming in a future update.
+            </p>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="inventory">
+          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16 text-center">
+            <p className="text-muted-foreground">
+              Inventory management coming in a future update.
+            </p>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

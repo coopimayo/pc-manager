@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
-import type { Alignment, RulesEdition } from "@/generated/prisma/client";
+import type { Alignment } from "@/generated/prisma/client";
 
 export async function deleteCharacter(id: string) {
   await prisma.character.delete({ where: { id } });
@@ -11,7 +11,6 @@ export async function deleteCharacter(id: string) {
 
 export type CreateCharacterInput = {
   name: string;
-  rulesEdition: RulesEdition;
   alignment?: Alignment;
   speciesId?: string;
   backgroundId?: string;
@@ -29,7 +28,6 @@ export async function createCharacter(input: CreateCharacterInput) {
   const character = await prisma.character.create({
     data: {
       name: input.name,
-      rulesEdition: input.rulesEdition,
       alignment: input.alignment ?? null,
       speciesId: input.speciesId ?? null,
       backgroundId: input.backgroundId ?? null,

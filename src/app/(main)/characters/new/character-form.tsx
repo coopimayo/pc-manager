@@ -17,7 +17,6 @@ import type {
   Class,
   Background,
   Alignment,
-  RulesEdition,
 } from "@/generated/prisma/client";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 
@@ -67,7 +66,6 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
 
   // Step 1: Basics
   const [name, setName] = useState("");
-  const [rulesEdition, setRulesEdition] = useState<RulesEdition>("EDITION_2014");
 
   // Step 2: Class
   const [classId, setClassId] = useState("");
@@ -158,7 +156,6 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
     startTransition(async () => {
       await createCharacter({
         name: name.trim(),
-        rulesEdition,
         alignment: alignment as Alignment,
         speciesId,
         backgroundId,
@@ -168,8 +165,6 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
       });
     });
   }
-
-  const filteredSpecies = species.filter((s) => s.edition === rulesEdition);
 
   const selectedClass = classes.find((c) => c.id === classId);
 
@@ -221,28 +216,6 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
                 {errors.name && (
                   <p className="text-sm text-destructive">{errors.name}</p>
                 )}
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Rules Edition</label>
-                <Select
-                  value={rulesEdition}
-                  onValueChange={(v) => { if (v) { setRulesEdition(v as RulesEdition); setSpeciesId(""); } }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue>
-                      {(v: string | null) =>
-                        v === "EDITION_2014"
-                          ? "D&D 5e (2014 PHB)"
-                          : v === "EDITION_2024"
-                          ? "D&D 5e (2024 PHB)"
-                          : null}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="EDITION_2014">D&D 5e (2014 PHB)</SelectItem>
-                    <SelectItem value="EDITION_2024">D&D 5e (2024 PHB)</SelectItem>
-                  </SelectContent>
-                </Select>
               </div>
             </div>
           )}
@@ -314,11 +287,11 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
                   <SelectTrigger className="w-full">
                     <SelectValue>
                       {(v: string | null) =>
-                        v ? filteredSpecies.find((s) => s.id === v)?.name : "Select species…"}
+                        v ? species.find((s) => s.id === v)?.name : "Select species…"}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {filteredSpecies.map((s) => (
+                    {species.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.name}
                       </SelectItem>

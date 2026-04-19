@@ -3,18 +3,9 @@ import { CharacterCreateForm } from "./character-form";
 
 export default async function NewCharacterPage() {
   const [species, classes, backgrounds] = await Promise.all([
-    prisma.species.findMany({
-      where: { isLegacy: false },
-      orderBy: { name: "asc" },
-    }),
-    prisma.class.findMany({
-      where: { isLegacy: false },
-      orderBy: { name: "asc" },
-    }),
-    prisma.background.findMany({
-      where: { isLegacy: false },
-      orderBy: { name: "asc" },
-    }),
+    prisma.species.findMany({ orderBy: { name: "asc" } }),
+    prisma.class.findMany({ orderBy: { name: "asc" } }),
+    prisma.background.findMany({ orderBy: { name: "asc" } }),
   ]);
 
   return (

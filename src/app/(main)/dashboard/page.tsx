@@ -79,11 +79,6 @@ export default async function DashboardPage() {
                   {char.classes.length > 0 && (
                     <p>{classLabel(char.classes)}</p>
                   )}
-                  <p className="text-xs">
-                    {char.rulesEdition === "EDITION_2024"
-                      ? "2024 PHB"
-                      : "5e (2014)"}
-                  </p>
                 </CardContent>
               </Card>
             </Link>

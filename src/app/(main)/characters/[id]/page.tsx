@@ -15,7 +15,7 @@ import type {
   Subclass,
   Species,
   Background,
-  SkillProficiency,
+  CharacterSkill,
   Skill,
   AbilityScore,
   ProficiencyLevel,
@@ -25,7 +25,7 @@ type CharDetail = Character & {
   classes: (CharacterClass & { class: Class; subclass: Subclass | null })[];
   species: Species | null;
   background: Background | null;
-  skillProficiencies: SkillProficiency[];
+  skillProficiencies: CharacterSkill[];
 };
 
 const SKILL_ABILITY: Record<Skill, AbilityScore> = {
@@ -101,7 +101,7 @@ function computeMaxHp(classes: CharDetail["classes"], conMod: number) {
   let hp = sorted[0].class.hitDie + conMod;
   for (const cc of sorted) {
     const startLevel = cc === sorted[0] ? 1 : 0;
-    const rolled: number[] = JSON.parse(cc.hpPerLevel as string);
+    const rolled: number[] = JSON.parse(cc.hpRolls as string);
     for (let i = startLevel; i < cc.level; i++) {
       hp += (rolled[i] ?? Math.floor(cc.class.hitDie / 2) + 1) + conMod;
     }
@@ -164,11 +164,12 @@ export default async function CharacterPage({
 
   const maxHp = character.maxHpOverride ?? computeMaxHp(character.classes, mods.CON);
   const hpPct = Math.min(100, Math.max(0, (character.currentHp / maxHp) * 100));
-  const speed = character.speedOverride ?? character.species?.speed ?? 30;
+  const speed = character.speedOverride ?? character.species?.walkSpeed ?? 30;
 
-  const saveProficiencies = JSON.parse(
-    character.savingThrowProficiencies
-  ) as AbilityScore[];
+  const primaryClass = [...character.classes].sort((a, b) => a.classOrder - b.classOrder)[0];
+  const saveProficiencies: AbilityScore[] = primaryClass
+    ? (JSON.parse(primaryClass.class.savingThrows) as AbilityScore[])
+    : [];
 
   const skillMap = Object.fromEntries(
     character.skillProficiencies.map((sp) => [sp.skill, sp.level])
@@ -210,9 +211,6 @@ export default async function CharacterPage({
             <p className="mt-1 text-muted-foreground">{classLabel}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">
-              {character.rulesEdition === "EDITION_2024" ? "2024 PHB" : "5e 2014"}
-            </Badge>
             {level > 0 && <Badge>Level {level}</Badge>}
             {character.inspiration && (
               <Badge variant="outline" className="gap-1">

@@ -11,26 +11,40 @@ datasource db {
 // ENUMS
 // ─────────────────────────────────────────
 
-enum RulesEdition {
-  EDITION_2014
-  EDITION_2024
-}
-
-enum SourceBook {
-  PHB
-  PHB_2024
-  DMG
-  MM
-  XGE
-  TCE
-  MPMM
-  FTOD
-  SCAG
-  AI
-  EGW
-  GGR
-  SRD
-  CUSTOM
+// The discrete mechanical thing a feature grants.
+// The `value` field on FeatureEffect is interpreted according to this type:
+//   RESISTANCE / IMMUNITY          → DamageType string e.g. "FIRE"
+//   PROFICIENCY_SKILL              → Skill enum string e.g. "PERCEPTION"
+//   PROFICIENCY_TOOL               → tool name e.g. "Thieves' Tools"
+//   PROFICIENCY_ARMOR              → "Light" | "Medium" | "Heavy" | "Shield"
+//   PROFICIENCY_WEAPON             → "Simple" | "Martial" | weapon name
+//   PROFICIENCY_SAVING_THROW       → AbilityScore string e.g. "STR"
+//   ADVANTAGE_ON                   → free-text description of what
+//   LANGUAGE                       → language name e.g. "Elvish"
+//   SPEED_BONUS                    → number string e.g. "5" (added to walk speed)
+//   FLY_SPEED                      → number string e.g. "30"
+//   DARKVISION                     → number string e.g. "60" (total range)
+//   SENSE_TREMOR                   → number string e.g. "60"
+//   SPELL_GRANT                    → spell slug e.g. "light"
+//   HP_BONUS_PER_LEVEL             → number string e.g. "1"
+//   FEATURE_SPECIAL                → short key; description carries the mechanic
+enum EffectType {
+  RESISTANCE
+  IMMUNITY
+  PROFICIENCY_SKILL
+  PROFICIENCY_TOOL
+  PROFICIENCY_ARMOR
+  PROFICIENCY_WEAPON
+  PROFICIENCY_SAVING_THROW
+  ADVANTAGE_ON
+  LANGUAGE
+  SPEED_BONUS
+  FLY_SPEED
+  DARKVISION
+  SENSE_TREMOR
+  SPELL_GRANT
+  HP_BONUS_PER_LEVEL
+  FEATURE_SPECIAL
 }
 
 enum AbilityScore {
@@ -108,22 +122,6 @@ enum DamageType {
   THUNDER
 }
 
-enum SpellcastingType {
-  NONE
-  FULL
-  HALF
-  THIRD
-  PACT_MAGIC
-  ARTIFICER
-}
-
-enum SpellPreparationMode {
-  KNOWN
-  PREPARED
-  WIZARD_BOOK
-  ALWAYS_KNOWN
-}
-
 enum SpellSchool {
   ABJURATION
   CONJURATION
@@ -135,144 +133,110 @@ enum SpellSchool {
   TRANSMUTATION
 }
 
-enum CastingTimeUnit {
-  ACTION
-  BONUS_ACTION
-  REACTION
-  MINUTE
-  HOUR
-}
-
-enum SpellDurationType {
-  INSTANTANEOUS
-  ROUNDS
-  MINUTES
-  HOURS
-  DAYS
-  UNTIL_DISPELLED
-  SPECIAL
-}
-
-enum EquipmentCategory {
-  WEAPON
-  ARMOR
-  ADVENTURING_GEAR
-  TOOL
-  MOUNT
-  VEHICLE
-  TRADE_GOODS
-  TREASURE
-  MAGIC_ITEM
-}
-
-enum WeaponType {
-  SIMPLE_MELEE
-  SIMPLE_RANGED
-  MARTIAL_MELEE
-  MARTIAL_RANGED
-}
-
-enum ArmorType {
-  LIGHT
-  MEDIUM
-  HEAVY
-  SHIELD
-}
-
-enum WeaponMastery {
-  CLEAVE
-  GRAZE
-  NICK
-  PUSH
-  SAP
-  SLOW
-  TOPPLE
-  VEX
+enum SpellcastingType {
+  NONE
+  FULL
+  HALF
+  THIRD
+  PACT_MAGIC
 }
 
 enum FeatCategory {
-  GENERAL
   ORIGIN
+  GENERAL
   FIGHTING_STYLE
   EPIC_BOON
-  METAMAGIC
-  INVOCATION
-  MANEUVER
 }
 
 enum SpellStatus {
   KNOWN
   PREPARED
-  RITUAL_ONLY
+  ALWAYS_PREPARED
 }
 
 // ─────────────────────────────────────────
-// SPECIES / RACE
+// FEATURE EFFECT
+// ─────────────────────────────────────────
+
+// One row per discrete mechanical grant from any source.
+// Exactly one of speciesFeatureId / classFeatureId / featId is set.
+model FeatureEffect {
+  id   String     @id @default(cuid())
+  type EffectType
+  // Polymorphic value — interpreted per EffectType (see enum comments above)
+  value String
+
+  // For SPELL_GRANT: which ability score drives the spell save DC / attack bonus
+  castingAbility AbilityScore?
+  // For levelled unlocks — e.g. a species spell that becomes available at level 3
+  requiredLevel Int @default(1)
+  // Human-readable context used for FEATURE_SPECIAL or UI tooltips
+  notes String?
+
+  speciesFeatureId String?
+  speciesFeature   SpeciesFeature? @relation(fields: [speciesFeatureId], references: [id])
+  classFeatureId   String?
+  classFeature     ClassFeature?   @relation(fields: [classFeatureId], references: [id])
+  featId           String?
+  feat             Feat?           @relation(fields: [featId], references: [id])
+
+  @@index([speciesFeatureId])
+  @@index([classFeatureId])
+  @@index([featId])
+  @@map("feature_effects")
+}
+
+// ─────────────────────────────────────────
+// SPECIES
 // ─────────────────────────────────────────
 
 model Species {
-  id          String       @id @default(cuid())
-  slug        String       @unique
+  id          String  @id @default(cuid())
+  slug        String  @unique
   name        String
-  source      SourceBook
-  edition     RulesEdition
+  description String
+  flavorText  String?
 
-  // 2014: JSON object e.g. {"STR":2,"DEX":1} | 2024: null (background grants ASI)
-  abilityScoreIncreases Json?
-  usesBackgroundAsi     Boolean @default(false)
+  // JSON array of creature type strings e.g. ["HUMANOID","FEY"]
+  creatureTypes String @default("[\"HUMANOID\"]")
+  // JSON array of Size enum strings e.g. ["MEDIUM"] or ["MEDIUM","SMALL"]
+  sizes         String @default("[\"MEDIUM\"]")
 
-  // Sizes stored as JSON array of Size enum values e.g. ["MEDIUM"]
-  sizes         String  @default("[\"MEDIUM\"]")
-  speed         Int     @default(30)
-  swimSpeed     Int?
-  flySpeed      Int?
-  climbSpeed    Int?
-  darkvision    Int?
-  // JSON array of language names e.g. ["Common","Elvish"]
-  languages     String  @default("[]")
+  walkSpeed   Int  @default(30)
+  flySpeed    Int?
+  swimSpeed   Int?
+  climbSpeed  Int?
+  burrowSpeed Int?
+  darkvision  Int?
 
-  description   String
-  flavorText    String?
+  features   SpeciesFeature[]
+  subspecies Subspecies[]
+  characters Character[]
 
-  supersedes    String?
-  isLegacy      Boolean @default(false)
-
-  traits        SpeciesTrait[]
-  subspecies    Subspecies[]
-  characters    Character[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([source])
-  @@index([edition])
   @@map("species")
 }
 
 model Subspecies {
-  id          String       @id @default(cuid())
-  slug        String       @unique
-  name        String
-  source      SourceBook
-  edition     RulesEdition
-
+  id              String  @id @default(cuid())
+  slug            String  @unique
+  name            String
+  description     String?
   parentSpeciesId String
   parentSpecies   Species @relation(fields: [parentSpeciesId], references: [id])
 
-  abilityScoreIncreases Json?
+  // Additive modifiers stacked on top of parent species values
+  extraWalkSpeed  Int?
+  extraFlySpeed   Int?
+  extraDarkvision Int?
 
-  additionalSpeed      Int?
-  additionalDarkvision Int?
-  // JSON array
-  additionalLanguages  String @default("[]")
-
-  traits     SpeciesTrait[]
+  features   SpeciesFeature[]
   characters Character[]
 
   @@map("subspecies")
 }
 
-model SpeciesTrait {
+// A single trait or ability granted by a species or subspecies.
+model SpeciesFeature {
   id          String  @id @default(cuid())
   name        String
   description String
@@ -282,17 +246,56 @@ model SpeciesTrait {
   subspeciesId String?
   subspecies   Subspecies? @relation(fields: [subspeciesId], references: [id])
 
-  // JSON arrays for mechanical grants
-  grantsProficiency  String  @default("[]")
-  grantsResistance   String  @default("[]")
-  grantsImmunity     String  @default("[]")
-  grantsAdvantageOn  String  @default("[]")
-  grantsSpellSlug    String?
-  spellCastingAbility AbilityScore?
+  // Most species features are gained at character level 1.
+  // Some species grant spells that unlock at levels 3 and 5.
+  gainedAtLevel Int @default(1)
 
-  replacesTraitId String?
+  // True when the player must choose between sub-options (e.g. Elven Lineage)
+  isChoice    Boolean @default(false)
+  choiceCount Int?
 
-  @@map("species_traits")
+  effects FeatureEffect[]
+
+  @@index([speciesId])
+  @@index([subspeciesId])
+  @@map("species_features")
+}
+
+// ─────────────────────────────────────────
+// BACKGROUND
+// ─────────────────────────────────────────
+
+model Background {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  name        String
+  description String
+  flavorText  String?
+
+  // 2024 PHB: exactly two skill proficiencies
+  // JSON array of Skill enum strings e.g. ["PERCEPTION","INSIGHT"]
+  skillProficiencies String @default("[]")
+  // e.g. "Thieves' Tools" — null if none
+  toolProficiency    String?
+
+  // 2024 PHB: the pool of abilities the player distributes their +2/+1 bonus across.
+  // The player assigns +2 to one ability and +1 to another (or +1 to all three).
+  // JSON array of AbilityScore strings e.g. ["STR","DEX","CON"]
+  abilityScorePool String @default("[]")
+
+  // Slug of the origin feat this background grants
+  originFeatSlug String?
+  originFeat     Feat?  @relation("BackgroundOriginFeat", fields: [originFeatSlug], references: [slug])
+
+  // Roleplay suggestion tables (JSON arrays of strings)
+  personalityTraits String @default("[]")
+  ideals            String @default("[]")
+  bonds             String @default("[]")
+  flaws             String @default("[]")
+
+  characters Character[]
+
+  @@map("backgrounds")
 }
 
 // ─────────────────────────────────────────
@@ -300,69 +303,50 @@ model SpeciesTrait {
 // ─────────────────────────────────────────
 
 model Class {
-  id          String       @id @default(cuid())
-  slug        String       @unique
+  id          String  @id @default(cuid())
+  slug        String  @unique
   name        String
-  source      SourceBook
-  edition     RulesEdition
+  description String
+  flavorText  String?
 
-  hitDie              Int
-  // JSON arrays
-  primaryAbilities    String  @default("[]")
-  savingThrows        String  @default("[]")
-  armorProficiencies  String  @default("[]")
-  weaponProficiencies String  @default("[]")
-  toolProficiencies   String  @default("[]")
-  skillChoiceCount    Int     @default(2)
-  skillChoicePool     String  @default("[]")
+  hitDie Int
 
-  spellcastingType         SpellcastingType     @default(NONE)
-  spellcastingAbility      AbilityScore?
-  spellPreparationMode     SpellPreparationMode?
-  // JSON array indexed by level-1: [null,2,3,4,...] or null for non-casters
-  spellsKnownProgression   String?
-  // JSON array indexed by level-1
-  cantripsKnownProgression String?
-  ritualCasting            Boolean @default(false)
+  // Proficiencies granted at 1st level (JSON arrays of strings)
+  armorProficiencies  String @default("[]")
+  weaponProficiencies String @default("[]")
+  toolProficiencies   String @default("[]")
+  // JSON array of AbilityScore strings e.g. ["STR","CON"]
+  savingThrows        String @default("[]")
 
-  // JSON object: {"STR":13} for multiclass prereqs
-  multiclassPrereqs     String?
-  multiclassArmorProf   String  @default("[]")
-  multiclassWeaponProf  String  @default("[]")
+  skillChoiceCount Int    @default(2)
+  // JSON array of Skill strings the player picks from
+  skillChoicePool  String @default("[]")
 
-  description  String
-  flavorText   String?
+  spellcastingType    SpellcastingType @default(NONE)
+  spellcastingAbility AbilityScore?
 
-  supersedes   String?
-  isLegacy     Boolean @default(false)
+  // JSON object of minimum ability scores required to multiclass into this class
+  // e.g. {"STR": 13} or {"STR": 13, "WIS": 13}
+  multiclassPrerequisites String?
 
-  features     ClassFeature[]
-  subclasses   Subclass[]
-  characters   CharacterClass[]
+  features   ClassFeature[]
+  subclasses Subclass[]
+  characters CharacterClass[]
 
   @@map("classes")
 }
 
 model Subclass {
-  id          String       @id @default(cuid())
-  slug        String       @unique
+  id          String  @id @default(cuid())
+  slug        String  @unique
   name        String
-  source      SourceBook
-  edition     RulesEdition
+  description String
+  flavorText  String?
 
   classId     String
   class       Class @relation(fields: [classId], references: [id])
-
-  choiceLevel Int
-
-  spellcastingAbility  AbilityScore?
-  // JSON array of spell slugs always prepared
-  expandedSpellSlugs   String @default("[]")
-
-  description  String
-  flavorText   String?
-  supersedes   String?
-  isLegacy     Boolean @default(false)
+  // Character level at which this subclass is chosen
+  choiceLevel Int   @default(3)
 
   features   ClassFeature[]
   characters CharacterClass[]
@@ -370,6 +354,7 @@ model Subclass {
   @@map("subclasses")
 }
 
+// A single feature granted by a class or subclass at a specific level.
 model ClassFeature {
   id          String  @id @default(cuid())
   slug        String
@@ -381,70 +366,19 @@ model ClassFeature {
   subclassId String?
   subclass   Subclass? @relation(fields: [subclassId], references: [id])
 
-  level       Int
+  level Int
 
+  // True when the player must choose from a list (Fighting Style, Metamagic…)
   isChoice    Boolean @default(false)
-  choiceType  String?
   choiceCount Int?
+  // Descriptor for the type of choice: "FIGHTING_STYLE" | "METAMAGIC" | "INVOCATION"
+  choiceType  String?
 
-  // JSON arrays
-  grantsProficiency  String  @default("[]")
-  grantsResistance   String  @default("[]")
-  grantsSpellSlug    String?
+  effects FeatureEffect[]
 
-  source      SourceBook
-  edition     RulesEdition
-  isLegacy    Boolean @default(false)
-  supersedes  String?
-
-  @@unique([slug, edition])
   @@index([classId, level])
   @@index([subclassId, level])
   @@map("class_features")
-}
-
-// ─────────────────────────────────────────
-// BACKGROUND
-// ─────────────────────────────────────────
-
-model Background {
-  id          String       @id @default(cuid())
-  slug        String       @unique
-  name        String
-  source      SourceBook
-  edition     RulesEdition
-
-  // JSON array of Skill enum values
-  skillProficiencies  String  @default("[]")
-  toolProficiencies   String  @default("[]")
-  languageCount       Int     @default(0)
-  // JSON array: [{item: "...", qty: 1}]
-  startingEquipment   String  @default("[]")
-  startingGold        Int     @default(0)
-
-  // 2024 only: JSON [{ability:"STR",bonus:2},{ability:"DEX",bonus:1}]
-  abilityScoreBonuses String?
-
-  // 2024 only
-  originFeatSlug String?
-  originFeat     Feat?  @relation("BackgroundOriginFeat", fields: [originFeatSlug], references: [slug])
-
-  feature            String
-  featureDescription String
-  description        String
-
-  // JSON arrays of suggestion strings
-  personalityTraits  String  @default("[]")
-  ideals             String  @default("[]")
-  bonds              String  @default("[]")
-  flaws              String  @default("[]")
-
-  supersedes  String?
-  isLegacy    Boolean @default(false)
-
-  characters  Character[]
-
-  @@map("backgrounds")
 }
 
 // ─────────────────────────────────────────
@@ -455,29 +389,16 @@ model Feat {
   id          String       @id @default(cuid())
   slug        String       @unique
   name        String
-  source      SourceBook
-  edition     RulesEdition
+  description String
   category    FeatCategory @default(GENERAL)
 
-  // JSON: {minLevel:4} or {ability:"STR",minScore:13} etc.
-  prerequisites Json?
+  // JSON object describing prerequisites e.g. {"minLevel":4} or {"ability":"STR","minScore":13}
+  prerequisites String?
+  isRepeatable  Boolean @default(false)
 
-  abilityScoreIncrease AbilityScore?
-  abilityScoreBonus    Int?
-
-  isRepeatable Boolean @default(false)
-
-  description String
-
-  // JSON arrays
-  grantsProficiency  String  @default("[]")
-  grantsResistance   String  @default("[]")
-  grantsSpellSlug    String?
-
-  source2014Slug String?
-
-  backgrounds   Background[] @relation("BackgroundOriginFeat")
-  characters    CharacterFeat[]
+  effects     FeatureEffect[]
+  backgrounds Background[]   @relation("BackgroundOriginFeat")
+  characters  CharacterFeat[]
 
   @@map("feats")
 }
@@ -487,32 +408,22 @@ model Feat {
 // ─────────────────────────────────────────
 
 model Spell {
-  id          String       @id @default(cuid())
-  slug        String       @unique
-  name        String
-  source      SourceBook
-  edition     RulesEdition
+  id   String @id @default(cuid())
+  slug String @unique
+  name String
 
-  level       Int
-  school      SpellSchool
+  level  Int
+  school SpellSchool
 
-  castingTimeValue     Int
-  castingTimeUnit      CastingTimeUnit
-  castingTimeCondition String?
-
-  rangeValue Int?
-  rangeUnit  String?
-
-  // JSON array of SpellComponent enum values e.g. ["V","S","M"]
-  components        String  @default("[]")
-  materialComponent String?
-
-  concentrationRequired Boolean @default(false)
-  ritual               Boolean @default(false)
-
-  durationValue Int?
-  durationType  SpellDurationType
-  durationUnit  String?
+  // Plain strings keep the model flexible across editions and edge cases
+  castingTime String  // e.g. "1 Action" | "1 Bonus Action" | "1 Reaction"
+  range       String  // e.g. "60 feet" | "Self (15-foot Cone)"
+  // JSON array e.g. ["V","S","M"]
+  components    String  @default("[]")
+  materials     String?
+  duration      String  // e.g. "Instantaneous" | "Concentration, up to 1 minute"
+  ritual        Boolean @default(false)
+  concentration Boolean @default(false)
 
   description    String
   atHigherLevels String?
@@ -520,150 +431,87 @@ model Spell {
   damageType   DamageType?
   savingThrow  AbilityScore?
   isAttackRoll Boolean @default(false)
-  healingSpell Boolean @default(false)
 
-  // JSON array of class slugs e.g. ["wizard","sorcerer"]
-  classesWithAccess String @default("[]")
-
-  revisedFromSlug String?
-  isLegacy        Boolean @default(false)
+  // JSON array of class slugs that have access to this spell
+  classAccess String @default("[]")
 
   characterSpells CharacterSpell[]
 
   @@index([level])
   @@index([school])
-  @@index([edition])
   @@map("spells")
 }
 
 // ─────────────────────────────────────────
-// EQUIPMENT
-// ─────────────────────────────────────────
-
-model Equipment {
-  id          String            @id @default(cuid())
-  slug        String            @unique
-  name        String
-  source      SourceBook
-  edition     RulesEdition
-  category    EquipmentCategory
-
-  costGp    Float?
-  weightLbs Float?
-
-  description String?
-
-  // Weapon fields
-  weaponType      WeaponType?
-  damageDice      String?
-  damageType      DamageType?
-  damageBonus     Int     @default(0)
-  twoHandedDamage String?
-  // JSON array of property strings e.g. ["finesse","thrown"]
-  properties      String  @default("[]")
-  rangeNormal     Int?
-  rangeLong       Int?
-  weaponMastery   WeaponMastery?
-
-  // Armor fields
-  armorType           ArmorType?
-  armorClass          Int?
-  armorBonus          Int?
-  // "full" | "max_2" | "none"
-  dexModifier         String?
-  stealthDisadvantage Boolean @default(false)
-  minStrength         Int?
-
-  inventoryItems InventoryItem[]
-
-  @@index([category])
-  @@map("equipment")
-}
-
-// ─────────────────────────────────────────
-// CHARACTER — CORE
+// CHARACTER
 // ─────────────────────────────────────────
 
 model Character {
-  id           String       @id @default(cuid())
-  name         String
-  alignment    Alignment?
-  xp           Int          @default(0)
-  inspiration  Boolean      @default(false)
-  rulesEdition RulesEdition @default(EDITION_2014)
+  id   String @id @default(cuid())
+  name String
 
   speciesId    String?
   species      Species?    @relation(fields: [speciesId], references: [id])
   subspeciesId String?
   subspecies   Subspecies? @relation(fields: [subspeciesId], references: [id])
-
   backgroundId String?
   background   Background? @relation(fields: [backgroundId], references: [id])
 
-  // 2024 flexible ASI: JSON [{ability:"STR",bonus:2}]
+  // The player's chosen ASI assignments from their background.
+  // JSON object e.g. {"STR": 2, "DEX": 1}
   backgroundAsiChoices String?
 
-  baseStr Int @default(10)
-  baseDex Int @default(10)
-  baseCon Int @default(10)
-  baseInt Int @default(10)
-  baseWis Int @default(10)
-  baseCha Int @default(10)
+  // Base ability scores from standard array / point buy / rolled.
+  // Background ASIs are tracked separately in backgroundAsiChoices above.
+  baseStr Int @default(8)
+  baseDex Int @default(8)
+  baseCon Int @default(8)
+  baseInt Int @default(8)
+  baseWis Int @default(8)
+  baseCha Int @default(8)
 
-  // "STANDARD_ARRAY" | "POINT_BUY" | "ROLLED"
-  abilityScoreMethod String @default("STANDARD_ARRAY")
+  alignment   Alignment?
+  xp          Int     @default(0)
+  inspiration Boolean @default(false)
 
-  maxHpOverride       Int?
-  currentHp           Int @default(0)
-  tempHp              Int @default(0)
-  deathSaveSuccesses  Int @default(0)
-  deathSaveFailures   Int @default(0)
+  currentHp     Int  @default(0)
+  maxHpOverride Int?
+  tempHp        Int  @default(0)
 
-  initiativeBonus  Int @default(0)
-  speedOverride    Int?
-  armorClassBonus  Int @default(0)
-  equippedArmorId  String?
-  equippedShieldId String?
+  deathSaveSuccesses Int @default(0)
+  deathSaveFailures  Int @default(0)
 
-  // JSON array of Condition enum values
-  activeConditions String @default("[]")
+  initiativeBonus Int @default(0)
+  speedOverride   Int?
+  armorClassBonus Int @default(0)
+
   exhaustionLevel  Int    @default(0)
+  // JSON array of condition strings e.g. ["POISONED","BLINDED"]
+  activeConditions String @default("[]")
 
-  personalityTraits   String?
-  ideals              String?
-  bonds               String?
-  flaws               String?
-  backstory           String?
+  personalityTraits String?
+  ideals            String?
+  bonds             String?
+  flaws             String?
+  backstory         String?
 
-  age              String?
-  height           String?
-  weight           String?
-  eyes             String?
-  skin             String?
-  hair             String?
-  appearanceNotes  String?
+  age    String?
+  height String?
+  weight String?
+  eyes   String?
+  skin   String?
+  hair   String?
 
-  alliesOrganizations String?
-  additionalFeatures  String?
-  treasure            String?
+  cp Int @default(0)
+  sp Int @default(0)
+  ep Int @default(0)
+  gp Int @default(0)
+  pp Int @default(0)
 
-  currencyCP Int @default(0)
-  currencySP Int @default(0)
-  currencyEP Int @default(0)
-  currencyGP Int @default(0)
-  currencyPP Int @default(0)
-
-  // JSON array of AbilityScore enum values
-  savingThrowProficiencies String @default("[]")
-
-  skillProficiencies SkillProficiency[]
   classes            CharacterClass[]
+  skillProficiencies CharacterSkill[]
   feats              CharacterFeat[]
   spells             CharacterSpell[]
-  spellSlots         CharacterSpellSlot[]
-  inventory          InventoryItem[]
-  levelUpHistory     LevelUpEvent[]
-  attacks            CustomAttack[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -671,174 +519,63 @@ model Character {
   @@map("characters")
 }
 
-model SkillProficiency {
-  id          String           @id @default(cuid())
-  characterId String
-  character   Character        @relation(fields: [characterId], references: [id], onDelete: Cascade)
-  skill       Skill
-  level       ProficiencyLevel @default(NONE)
-  source      String?
-
-  @@unique([characterId, skill])
-  @@map("skill_proficiencies")
-}
-
-// ─────────────────────────────────────────
-// CHARACTER — MULTICLASS
-// ─────────────────────────────────────────
-
 model CharacterClass {
   id          String    @id @default(cuid())
   characterId String
   character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
-
-  classId    String
-  class      Class @relation(fields: [classId], references: [id])
-
-  subclassId String?
-  subclass   Subclass? @relation(fields: [subclassId], references: [id])
+  classId     String
+  class       Class     @relation(fields: [classId], references: [id])
+  subclassId  String?
+  subclass    Subclass? @relation(fields: [subclassId], references: [id])
 
   level      Int
-
-  // JSON array of HP rolled per level: [8,6,4,8]
-  hpPerLevel String @default("[]")
-
-  // JSON array of choice records per level
-  chosenFeatures String @default("[]")
-
-  classOrder Int @default(1)
+  classOrder Int    @default(1)
+  // JSON array of HP rolled at each level e.g. [8, 5, 6]
+  hpRolls    String @default("[]")
 
   @@unique([characterId, classId])
   @@index([characterId])
   @@map("character_classes")
 }
 
-// ─────────────────────────────────────────
-// CHARACTER — FEATS
-// ─────────────────────────────────────────
+model CharacterSkill {
+  id          String           @id @default(cuid())
+  characterId String
+  character   Character        @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  skill       Skill
+  level       ProficiencyLevel @default(NONE)
+
+  @@unique([characterId, skill])
+  @@map("character_skills")
+}
 
 model CharacterFeat {
   id          String    @id @default(cuid())
   characterId String
   character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  featId      String
+  feat        Feat      @relation(fields: [featId], references: [id])
 
-  featId String
-  feat   Feat @relation(fields: [featId], references: [id])
-
-  // JSON array: [{ability:"STR",bonus:1}]
-  abiChoices String?
-
+  // Where this feat came from e.g. "background" | "level-4"
   source          String
-  instanceIndex   Int @default(0)
   acquiredAtLevel Int
+  // JSON object of ability score choices if the feat grants an ASI pick
+  // e.g. {"STR": 1}
+  asiChoices String?
 
   @@map("character_feats")
 }
 
-// ─────────────────────────────────────────
-// CHARACTER — SPELLS
-// ─────────────────────────────────────────
-
 model CharacterSpell {
-  id          String     @id @default(cuid())
+  id          String      @id @default(cuid())
   characterId String
-  character   Character  @relation(fields: [characterId], references: [id], onDelete: Cascade)
-
-  spellId   String
-  spell     Spell @relation(fields: [spellId], references: [id])
-
-  status    SpellStatus @default(KNOWN)
-  classSlug String
-
-  learnedFrom String?
+  character   Character   @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  spellId     String
+  spell       Spell       @relation(fields: [spellId], references: [id])
+  classSlug   String
+  status      SpellStatus @default(KNOWN)
 
   @@unique([characterId, spellId, classSlug])
   @@index([characterId])
   @@map("character_spells")
-}
-
-model CharacterSpellSlot {
-  id          String    @id @default(cuid())
-  characterId String
-  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
-
-  slotLevel   Int
-  maximum     Int
-  used        Int     @default(0)
-  isPactMagic Boolean @default(false)
-
-  @@unique([characterId, slotLevel, isPactMagic])
-  @@map("character_spell_slots")
-}
-
-// ─────────────────────────────────────────
-// CHARACTER — INVENTORY
-// ─────────────────────────────────────────
-
-model InventoryItem {
-  id          String    @id @default(cuid())
-  characterId String
-  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
-
-  equipmentId String?
-  equipment   Equipment? @relation(fields: [equipmentId], references: [id])
-
-  customName        String?
-  customDescription String?
-  customWeightLbs   Float?
-  customCostGp      Float?
-
-  quantity      Int           @default(1)
-  isEquipped    Boolean       @default(false)
-  isAttuned     Boolean       @default(false)
-  activeMastery WeaponMastery?
-  container     String?
-  notes         String?
-
-  @@index([characterId])
-  @@map("inventory_items")
-}
-
-model CustomAttack {
-  id          String    @id @default(cuid())
-  characterId String
-  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
-
-  name        String
-  attackBonus Int       @default(0)
-  damageDice  String
-  damageBonus Int       @default(0)
-  damageType  DamageType?
-  range       String?
-  notes       String?
-
-  @@map("custom_attacks")
-}
-
-// ─────────────────────────────────────────
-// LEVEL UP HISTORY
-// ─────────────────────────────────────────
-
-model LevelUpEvent {
-  id          String    @id @default(cuid())
-  characterId String
-  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
-
-  fromLevel      Int
-  toLevel        Int
-  classSlug      String
-  fromClassLevel Int
-  toClassLevel   Int
-
-  hpGained Int
-  // "ROLL" | "AVERAGE" | "MANUAL"
-  hpMethod String
-
-  // JSON log of all choices made
-  choices Json
-
-  appliedAt DateTime @default(now())
-
-  @@index([characterId])
-  @@map("level_up_events")
 }

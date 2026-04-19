@@ -1,0 +1,516 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { createCharacter, type CreateCharacterInput } from "./actions";
+import type {
+  Species,
+  Class,
+  Background,
+  Alignment,
+  RulesEdition,
+} from "@/generated/prisma/client";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+
+const STEPS = ["Basics", "Class", "Origins", "Ability Scores"] as const;
+
+const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8] as const;
+
+const ALIGNMENTS: { value: Alignment; label: string }[] = [
+  { value: "LAWFUL_GOOD", label: "Lawful Good" },
+  { value: "NEUTRAL_GOOD", label: "Neutral Good" },
+  { value: "CHAOTIC_GOOD", label: "Chaotic Good" },
+  { value: "LAWFUL_NEUTRAL", label: "Lawful Neutral" },
+  { value: "TRUE_NEUTRAL", label: "True Neutral" },
+  { value: "CHAOTIC_NEUTRAL", label: "Chaotic Neutral" },
+  { value: "LAWFUL_EVIL", label: "Lawful Evil" },
+  { value: "NEUTRAL_EVIL", label: "Neutral Evil" },
+  { value: "CHAOTIC_EVIL", label: "Chaotic Evil" },
+  { value: "UNALIGNED", label: "Unaligned" },
+];
+
+const STAT_KEYS = [
+  { key: "baseStr" as const, label: "STR", full: "Strength" },
+  { key: "baseDex" as const, label: "DEX", full: "Dexterity" },
+  { key: "baseCon" as const, label: "CON", full: "Constitution" },
+  { key: "baseInt" as const, label: "INT", full: "Intelligence" },
+  { key: "baseWis" as const, label: "WIS", full: "Wisdom" },
+  { key: "baseCha" as const, label: "CHA", full: "Charisma" },
+];
+
+type StatKey = (typeof STAT_KEYS)[number]["key"];
+
+type Props = {
+  species: Species[];
+  classes: Class[];
+  backgrounds: Background[];
+};
+
+function modifier(score: number) {
+  const mod = Math.floor((score - 10) / 2);
+  return mod >= 0 ? `+${mod}` : `${mod}`;
+}
+
+export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
+  const [step, setStep] = useState(0);
+  const [isPending, startTransition] = useTransition();
+  const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
+
+  // Step 1: Basics
+  const [name, setName] = useState("");
+  const [rulesEdition, setRulesEdition] = useState<RulesEdition>("EDITION_2014");
+
+  // Step 2: Class
+  const [classId, setClassId] = useState("");
+  const [classLevel, setClassLevel] = useState(1);
+
+  // Step 3: Origins
+  const [speciesId, setSpeciesId] = useState("");
+  const [backgroundId, setBackgroundId] = useState("");
+  const [alignment, setAlignment] = useState<Alignment | "">("");
+
+  // Step 4: Ability scores
+  const [scoreMode, setScoreMode] = useState<"standard" | "custom">("standard");
+  const [assignments, setAssignments] = useState<Record<StatKey, number | null>>({
+    baseStr: null,
+    baseDex: null,
+    baseCon: null,
+    baseInt: null,
+    baseWis: null,
+    baseCha: null,
+  });
+  const [custom, setCustom] = useState<Record<StatKey, number>>({
+    baseStr: 10,
+    baseDex: 10,
+    baseCon: 10,
+    baseInt: 10,
+    baseWis: 10,
+    baseCha: 10,
+  });
+
+  const assignedValues = Object.values(assignments).filter((v) => v !== null) as number[];
+
+  function assignStat(key: StatKey, value: string) {
+    setAssignments((prev) => ({
+      ...prev,
+      [key]: value === "" ? null : Number(value),
+    }));
+  }
+
+  function validateStep(): boolean {
+    const errs: Partial<Record<string, string>> = {};
+    if (step === 0 && !name.trim()) {
+      errs.name = "Name is required.";
+    }
+    if (step === 1 && !classId) {
+      errs.classId = "Please select a class.";
+    }
+    if (step === 3 && scoreMode === "standard") {
+      const unassigned = STAT_KEYS.filter((s) => assignments[s.key] === null);
+      if (unassigned.length > 0) {
+        errs.scores = `Assign all 6 ability scores before continuing.`;
+      }
+    }
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  }
+
+  function next() {
+    if (validateStep()) setStep((s) => s + 1);
+  }
+
+  function back() {
+    setErrors({});
+    setStep((s) => s - 1);
+  }
+
+  function resolvedScores(): Pick<
+    CreateCharacterInput,
+    "baseStr" | "baseDex" | "baseCon" | "baseInt" | "baseWis" | "baseCha"
+  > {
+    if (scoreMode === "custom") return custom;
+    return {
+      baseStr: assignments.baseStr ?? 10,
+      baseDex: assignments.baseDex ?? 10,
+      baseCon: assignments.baseCon ?? 10,
+      baseInt: assignments.baseInt ?? 10,
+      baseWis: assignments.baseWis ?? 10,
+      baseCha: assignments.baseCha ?? 10,
+    };
+  }
+
+  function submit() {
+    if (!validateStep()) return;
+    startTransition(async () => {
+      await createCharacter({
+        name: name.trim(),
+        rulesEdition,
+        alignment: alignment || undefined,
+        speciesId: speciesId || undefined,
+        backgroundId: backgroundId || undefined,
+        classId,
+        classLevel,
+        ...resolvedScores(),
+      });
+    });
+  }
+
+  const filteredSpecies = species.filter(
+    (s) => s.edition === rulesEdition || !s.isLegacy
+  );
+
+  const selectedClass = classes.find((c) => c.id === classId);
+
+  return (
+    <div className="space-y-6">
+      {/* Step indicator */}
+      <div className="flex items-center gap-2">
+        {STEPS.map((label, i) => (
+          <div key={label} className="flex items-center gap-2">
+            <div
+              className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
+                i < step
+                  ? "bg-primary text-primary-foreground"
+                  : i === step
+                  ? "bg-primary text-primary-foreground ring-2 ring-primary/30"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {i + 1}
+            </div>
+            <span
+              className={`hidden text-sm sm:block ${
+                i === step ? "font-medium" : "text-muted-foreground"
+              }`}
+            >
+              {label}
+            </span>
+            {i < STEPS.length - 1 && (
+              <div className="mx-1 h-px w-6 bg-border sm:w-10" />
+            )}
+          </div>
+        ))}
+      </div>
+
+      <Card>
+        <CardContent className="space-y-6 pt-6">
+          {/* ── Step 0: Basics ── */}
+          {step === 0 && (
+            <div className="space-y-4">
+              <h2 className="text-lg font-semibold">Basic Information</h2>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Character Name</label>
+                <Input
+                  placeholder="Aric Thunderstone"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  aria-invalid={!!errors.name}
+                />
+                {errors.name && (
+                  <p className="text-sm text-destructive">{errors.name}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Rules Edition</label>
+                <Select
+                  value={rulesEdition}
+                  onValueChange={(v) => v && setRulesEdition(v as RulesEdition)}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue>
+                      {(v: string | null) =>
+                        v === "EDITION_2014"
+                          ? "D&D 5e (2014 PHB)"
+                          : v === "EDITION_2024"
+                          ? "D&D 5e (2024 PHB)"
+                          : null}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="EDITION_2014">D&D 5e (2014 PHB)</SelectItem>
+                    <SelectItem value="EDITION_2024">D&D 5e (2024 PHB)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+
+          {/* ── Step 1: Class ── */}
+          {step === 1 && (
+            <div className="space-y-4">
+              <h2 className="text-lg font-semibold">Class</h2>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Class</label>
+                <Select value={classId} onValueChange={(v) => v && setClassId(v)}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue>
+                      {(v: string | null) =>
+                        v ? classes.find((c) => c.id === v)?.name : "Select a class…"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {classes.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {errors.classId && (
+                  <p className="text-sm text-destructive">{errors.classId}</p>
+                )}
+              </div>
+              {selectedClass && (
+                <p className="text-sm text-muted-foreground">
+                  Hit die: d{selectedClass.hitDie}
+                </p>
+              )}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Starting Level</label>
+                <div className="flex items-center gap-3">
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    onClick={() => setClassLevel((l) => Math.max(1, l - 1))}
+                    disabled={classLevel <= 1}
+                  >
+                    −
+                  </Button>
+                  <span className="w-8 text-center font-semibold">{classLevel}</span>
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    onClick={() => setClassLevel((l) => Math.min(20, l + 1))}
+                    disabled={classLevel >= 20}
+                  >
+                    +
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── Step 2: Origins ── */}
+          {step === 2 && (
+            <div className="space-y-4">
+              <h2 className="text-lg font-semibold">Origins</h2>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Species <span className="text-muted-foreground">(optional)</span>
+                </label>
+                <Select value={speciesId} onValueChange={(v) => v && setSpeciesId(v)}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue>
+                      {(v: string | null) =>
+                        v ? filteredSpecies.find((s) => s.id === v)?.name : "Select species…"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredSpecies.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {backgrounds.length > 0 && (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">
+                    Background <span className="text-muted-foreground">(optional)</span>
+                  </label>
+                  <Select value={backgroundId} onValueChange={(v) => v && setBackgroundId(v)}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue>
+                        {(v: string | null) =>
+                          v ? backgrounds.find((b) => b.id === v)?.name : "Select background…"}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {backgrounds.map((b) => (
+                        <SelectItem key={b.id} value={b.id}>
+                          {b.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Alignment <span className="text-muted-foreground">(optional)</span>
+                </label>
+                <Select
+                  value={alignment}
+                  onValueChange={(v) => v && setAlignment(v as Alignment)}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue>
+                      {(v: string | null) =>
+                        v ? ALIGNMENTS.find((a) => a.value === v)?.label : "Select alignment…"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ALIGNMENTS.map((a) => (
+                      <SelectItem key={a.value} value={a.value}>
+                        {a.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+
+          {/* ── Step 3: Ability Scores ── */}
+          {step === 3 && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold">Ability Scores</h2>
+                <div className="flex rounded-lg border text-sm">
+                  <button
+                    type="button"
+                    onClick={() => setScoreMode("standard")}
+                    className={`px-3 py-1 transition-colors ${
+                      scoreMode === "standard"
+                        ? "bg-primary text-primary-foreground rounded-l-lg"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Standard Array
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScoreMode("custom")}
+                    className={`px-3 py-1 transition-colors ${
+                      scoreMode === "custom"
+                        ? "bg-primary text-primary-foreground rounded-r-lg"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Custom
+                  </button>
+                </div>
+              </div>
+
+              {scoreMode === "standard" ? (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    Assign each value from the standard array to one ability score.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {STANDARD_ARRAY.map((v) => (
+                      <span
+                        key={v}
+                        className={`rounded-md border px-3 py-1 text-sm font-semibold ${
+                          assignedValues.includes(v)
+                            ? "border-border bg-muted text-muted-foreground line-through"
+                            : "border-primary/40 bg-primary/5 text-primary"
+                        }`}
+                      >
+                        {v}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {STAT_KEYS.map(({ key, label, full }) => (
+                      <div key={key} className="space-y-1">
+                        <label className="text-xs font-medium text-muted-foreground">
+                          {label} · {full}
+                        </label>
+                        <Select
+                          value={assignments[key] !== null ? String(assignments[key]) : ""}
+                          onValueChange={(v) => assignStat(key, v ?? "")}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue>
+                              {(v: string | null) =>
+                                v ? `${v} (${modifier(Number(v))})` : "—"}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {STANDARD_ARRAY.filter(
+                              (v) =>
+                                v === assignments[key] ||
+                                !assignedValues.includes(v)
+                            ).map((v) => (
+                              <SelectItem key={v} value={String(v)}>
+                                {v} ({modifier(v)})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {assignments[key] !== null && (
+                          <p className="text-center text-xs text-muted-foreground">
+                            mod {modifier(assignments[key]!)}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {errors.scores && (
+                    <p className="text-sm text-destructive">{errors.scores}</p>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {STAT_KEYS.map(({ key, label, full }) => (
+                    <div key={key} className="space-y-1">
+                      <label className="text-xs font-medium text-muted-foreground">
+                        {label} · {full}
+                      </label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={30}
+                        value={custom[key]}
+                        onChange={(e) =>
+                          setCustom((prev) => ({
+                            ...prev,
+                            [key]: Math.min(30, Math.max(1, Number(e.target.value) || 10)),
+                          }))
+                        }
+                      />
+                      <p className="text-center text-xs text-muted-foreground">
+                        mod {modifier(custom[key])}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Navigation */}
+      <div className="flex justify-between">
+        <Button variant="outline" onClick={back} disabled={step === 0 || isPending}>
+          <ChevronLeft className="mr-1 h-4 w-4" />
+          Back
+        </Button>
+
+        {step < STEPS.length - 1 ? (
+          <Button onClick={next} disabled={isPending}>
+            Next
+            <ChevronRight className="ml-1 h-4 w-4" />
+          </Button>
+        ) : (
+          <Button onClick={submit} disabled={isPending}>
+            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Create Character
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

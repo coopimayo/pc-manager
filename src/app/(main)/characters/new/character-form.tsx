@@ -114,6 +114,11 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
     if (step === 1 && !classId) {
       errs.classId = "Please select a class.";
     }
+    if (step === 2) {
+      if (!speciesId) errs.speciesId = "Please select a species.";
+      if (!backgroundId) errs.backgroundId = "Please select a background.";
+      if (!alignment) errs.alignment = "Please select an alignment.";
+    }
     if (step === 3 && scoreMode === "standard") {
       const unassigned = STAT_KEYS.filter((s) => assignments[s.key] === null);
       if (unassigned.length > 0) {
@@ -154,9 +159,9 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
       await createCharacter({
         name: name.trim(),
         rulesEdition,
-        alignment: alignment || undefined,
-        speciesId: speciesId || undefined,
-        backgroundId: backgroundId || undefined,
+        alignment: alignment as Alignment,
+        speciesId,
+        backgroundId,
         classId,
         classLevel,
         ...resolvedScores(),
@@ -305,7 +310,7 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
               <h2 className="text-lg font-semibold">Origins</h2>
               <div className="space-y-2">
                 <label className="text-sm font-medium">
-                  Species <span className="text-muted-foreground">(optional)</span>
+                  Species
                 </label>
                 <Select value={speciesId} onValueChange={(v) => v && setSpeciesId(v)}>
                   <SelectTrigger className="w-full">
@@ -322,33 +327,33 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
                     ))}
                   </SelectContent>
                 </Select>
+                {errors.speciesId && (
+                  <p className="text-sm text-destructive">{errors.speciesId}</p>
+                )}
               </div>
-              {backgrounds.length > 0 && (
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">
-                    Background <span className="text-muted-foreground">(optional)</span>
-                  </label>
-                  <Select value={backgroundId} onValueChange={(v) => v && setBackgroundId(v)}>
-                    <SelectTrigger className="w-full">
-                      <SelectValue>
-                        {(v: string | null) =>
-                          v ? backgrounds.find((b) => b.id === v)?.name : "Select background…"}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {backgrounds.map((b) => (
-                        <SelectItem key={b.id} value={b.id}>
-                          {b.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
               <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Alignment <span className="text-muted-foreground">(optional)</span>
-                </label>
+                <label className="text-sm font-medium">Background</label>
+                <Select value={backgroundId} onValueChange={(v) => v && setBackgroundId(v)}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue>
+                      {(v: string | null) =>
+                        v ? backgrounds.find((b) => b.id === v)?.name : "Select background…"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {backgrounds.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {errors.backgroundId && (
+                  <p className="text-sm text-destructive">{errors.backgroundId}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Alignment</label>
                 <Select
                   value={alignment}
                   onValueChange={(v) => v && setAlignment(v as Alignment)}
@@ -367,6 +372,9 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
                     ))}
                   </SelectContent>
                 </Select>
+                {errors.alignment && (
+                  <p className="text-sm text-destructive">{errors.alignment}</p>
+                )}
               </div>
             </div>
           )}

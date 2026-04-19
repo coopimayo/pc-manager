@@ -169,9 +169,7 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
     });
   }
 
-  const filteredSpecies = species.filter(
-    (s) => s.edition === rulesEdition || !s.isLegacy
-  );
+  const filteredSpecies = species.filter((s) => s.edition === rulesEdition);
 
   const selectedClass = classes.find((c) => c.id === classId);
 
@@ -228,7 +226,7 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
                 <label className="text-sm font-medium">Rules Edition</label>
                 <Select
                   value={rulesEdition}
-                  onValueChange={(v) => v && setRulesEdition(v as RulesEdition)}
+                  onValueChange={(v) => { if (v) { setRulesEdition(v as RulesEdition); setSpeciesId(""); } }}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue>

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Heart, Shield, Zap, Wind, Star } from "lucide-react";
+import { DeleteCharacterButton } from "./delete-button";
 import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -208,7 +209,7 @@ export default async function CharacterPage({
             <h1 className="text-3xl font-bold">{character.name}</h1>
             <p className="mt-1 text-muted-foreground">{classLabel}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">
               {character.rulesEdition === "EDITION_2024" ? "2024 PHB" : "5e 2014"}
             </Badge>
@@ -218,6 +219,7 @@ export default async function CharacterPage({
                 <Star className="h-3 w-3" /> Inspired
               </Badge>
             )}
+            <DeleteCharacterButton id={character.id} name={character.name} />
           </div>
         </div>
 

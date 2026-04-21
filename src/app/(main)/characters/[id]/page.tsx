@@ -12,6 +12,7 @@ import type {
   Character,
   CharacterClass,
   Class,
+  ClassFeature,
   Subclass,
   Species,
   Background,
@@ -22,7 +23,10 @@ import type {
 } from "@/generated/prisma/client";
 
 type CharDetail = Character & {
-  classes: (CharacterClass & { class: Class; subclass: Subclass | null })[];
+  classes: (CharacterClass & {
+    class: Class & { features: ClassFeature[] };
+    subclass: Subclass | null;
+  })[];
   species: Species | null;
   background: Background | null;
   skillProficiencies: CharacterSkill[];
@@ -136,7 +140,10 @@ export default async function CharacterPage({
     where: { id },
     include: {
       classes: {
-        include: { class: true, subclass: true },
+        include: {
+          class: { include: { features: { where: { subclassId: null }, orderBy: { level: "asc" } } } },
+          subclass: true,
+        },
         orderBy: { classOrder: "asc" },
       },
       species: true,
@@ -236,6 +243,7 @@ export default async function CharacterPage({
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="skills">Skills</TabsTrigger>
+          <TabsTrigger value="features">Features</TabsTrigger>
           <TabsTrigger value="spells">Spells</TabsTrigger>
           <TabsTrigger value="inventory">Inventory</TabsTrigger>
         </TabsList>
@@ -433,6 +441,45 @@ export default async function CharacterPage({
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="features" className="space-y-4">
+          {character.classes.map((cc) => {
+            const unlocked = cc.class.features.filter((f) => f.level <= cc.level);
+            return (
+              <div key={cc.id}>
+                <h3 className="mb-2 text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                  {cc.class.name}
+                </h3>
+                {unlocked.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No features defined for this class yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {unlocked.map((f) => (
+                      <Card key={f.id}>
+                        <CardContent className="flex items-start gap-3 py-3">
+                          <span className="mt-0.5 flex h-6 min-w-[2.5rem] items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
+                            L{f.level}
+                          </span>
+                          <div>
+                            <p className="text-sm font-semibold">{f.name}</p>
+                            <p className="mt-0.5 text-xs text-muted-foreground whitespace-pre-wrap">
+                              {f.description}
+                            </p>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {character.classes.length === 0 && (
+            <p className="text-sm text-muted-foreground">No class assigned.</p>
+          )}
         </TabsContent>
 
         <TabsContent value="spells">

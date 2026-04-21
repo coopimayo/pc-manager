@@ -287,6 +287,11 @@ model Background {
   originFeatSlug String?
   originFeat     Feat?  @relation("BackgroundOriginFeat", fields: [originFeatSlug], references: [slug])
 
+  // Free-text description of languages granted e.g. "Two of your choice"
+  languages  String?
+  // Free-text list of starting equipment
+  equipment  String?
+
   // Roleplay suggestion tables (JSON arrays of strings)
   personalityTraits String @default("[]")
   ideals            String @default("[]")

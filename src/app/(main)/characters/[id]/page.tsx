@@ -178,13 +178,24 @@ export default async function CharacterPage({
     ? (JSON.parse(primaryClass.class.savingThrows) as AbilityScore[])
     : [];
 
+  const backgroundSkills: string[] = character.background
+    ? (JSON.parse(character.background.skillProficiencies) as string[])
+    : [];
+
   const skillMap = Object.fromEntries(
     character.skillProficiencies.map((sp) => [sp.skill, sp.level])
   ) as Partial<Record<Skill, ProficiencyLevel>>;
 
+  function effectiveProficiency(skill: Skill): { level: ProficiencyLevel; source: "character" | "background" | null } {
+    const explicit = skillMap[skill];
+    if (explicit && explicit !== "NONE") return { level: explicit, source: "character" };
+    if (backgroundSkills.includes(skill)) return { level: "PROFICIENT", source: "background" };
+    return { level: "NONE", source: null };
+  }
+
   function skillBonus(skill: Skill) {
     const base = mods[SKILL_ABILITY[skill]];
-    const prof = skillMap[skill];
+    const { level: prof } = effectiveProficiency(skill);
     if (prof === "HALF") return base + Math.floor(pb / 2);
     if (prof === "PROFICIENT") return base + pb;
     if (prof === "EXPERTISE") return base + pb * 2;
@@ -410,7 +421,7 @@ export default async function CharacterPage({
             <CardContent className="pt-4">
               <div className="grid gap-1 sm:grid-cols-2">
                 {(Object.keys(SKILL_LABELS) as Skill[]).map((skill) => {
-                  const prof = skillMap[skill];
+                  const { level: prof, source } = effectiveProficiency(skill);
                   const bonus = skillBonus(skill);
                   return (
                     <div
@@ -418,23 +429,18 @@ export default async function CharacterPage({
                       className="flex items-center justify-between rounded-md px-2 py-1 text-sm hover:bg-muted/50"
                     >
                       <div className="flex items-center gap-2">
-                        <span
-                          className={
-                            prof && prof !== "NONE"
-                              ? "text-primary"
-                              : "text-muted-foreground"
-                          }
-                        >
+                        <span className={prof !== "NONE" ? "text-primary" : "text-muted-foreground"}>
                           {profIcon(prof)}
                         </span>
                         <span>{SKILL_LABELS[skill]}</span>
                         <span className="text-xs text-muted-foreground">
                           ({SKILL_ABILITY[skill]})
                         </span>
+                        {source === "background" && (
+                          <span className="text-xs text-muted-foreground italic">bg</span>
+                        )}
                       </div>
-                      <span className="font-medium tabular-nums">
-                        {fmtMod(bonus)}
-                      </span>
+                      <span className="font-medium tabular-nums">{fmtMod(bonus)}</span>
                     </div>
                   );
                 })}

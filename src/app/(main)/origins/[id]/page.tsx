@@ -1,0 +1,38 @@
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import { Card, CardContent } from "@/components/ui/card";
+import { ArrowLeft } from "lucide-react";
+import { BackgroundForm } from "./background-form";
+
+export const dynamic = "force-dynamic";
+
+export default async function OriginPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const background = await prisma.background.findUnique({ where: { id } });
+  if (!background) notFound();
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div className="flex items-center gap-3">
+        <Link
+          href="/origins"
+          className="text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <h1 className="text-2xl font-bold">{background.name}</h1>
+      </div>
+
+      <Card>
+        <CardContent className="pt-6">
+          <BackgroundForm background={background} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

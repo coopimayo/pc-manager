@@ -12,7 +12,7 @@ export default async function ClassesPage() {
   });
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Classes</h1>
         <p className="text-sm text-muted-foreground">
@@ -25,11 +25,11 @@ export default async function ClassesPage() {
           No classes yet. Create one from the character creation form.
         </p>
       ) : (
-        <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-4">
           {classes.map((c) => (
             <Link key={c.id} href={`/classes/${c.id}`}>
               <Card className="transition-colors hover:bg-accent/50">
-                <CardContent className="flex items-center justify-between py-4">
+                <CardContent className="flex items-center justify-between px-6 py-5">
                   <div>
                     <p className="font-semibold">{c.name}</p>
                     <p className="text-sm text-muted-foreground">

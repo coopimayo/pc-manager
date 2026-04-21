@@ -29,6 +29,7 @@ const SKILL_LABELS: Record<string, string> = {
 export default async function OriginsPage() {
   const backgrounds = await prisma.background.findMany({
     orderBy: { name: "asc" },
+    include: { tool: true },
   });
 
   return (
@@ -59,9 +60,9 @@ export default async function OriginsPage() {
                           ? skills.map((s) => SKILL_LABELS[s] ?? s).join(", ")
                           : "No skill proficiencies"}
                       </p>
-                      {b.toolProficiency && (
+                      {b.tool && (
                         <p className="text-xs text-muted-foreground">
-                          Tool: {b.toolProficiency}
+                          Tool: {b.tool.name}
                         </p>
                       )}
                     </div>

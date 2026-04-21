@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { updateClass } from "./actions";
-import type { Class } from "@/generated/prisma/client";
+import type { Class, Tool, ToolCategory } from "@/generated/prisma/client";
 import { Loader2 } from "lucide-react";
 
 const HIT_DICE = [4, 6, 8, 10, 12] as const;
@@ -85,15 +85,23 @@ function ToggleGroup({
   );
 }
 
-type Props = { cls: Class };
+const CATEGORY_LABELS: Record<ToolCategory, string> = {
+  ARTISAN: "Artisan's Tools",
+  GAMING_SET: "Gaming Sets",
+  MUSICAL_INSTRUMENT: "Musical Instruments",
+  MISCELLANEOUS: "Miscellaneous",
+};
+const TOOL_CATEGORY_ORDER: ToolCategory[] = ["ARTISAN", "GAMING_SET", "MUSICAL_INSTRUMENT", "MISCELLANEOUS"];
 
-export function ClassInfoForm({ cls }: Props) {
+type Props = { cls: Class; tools: Tool[]; initialToolIds: string[] };
+
+export function ClassInfoForm({ cls, tools, initialToolIds }: Props) {
   const [name, setName] = useState(cls.name);
   const [description, setDescription] = useState(cls.description);
   const [hitDie, setHitDie] = useState(cls.hitDie);
   const [armorProfs, setArmorProfs] = useState<string[]>(() => JSON.parse(cls.armorProficiencies));
   const [weaponProfs, setWeaponProfs] = useState<string[]>(() => JSON.parse(cls.weaponProficiencies));
-  const [toolProfs, setToolProfs] = useState<string[]>(() => JSON.parse(cls.toolProficiencies));
+  const [toolIds, setToolIds] = useState<string[]>(initialToolIds);
   const [savingThrows, setSavingThrows] = useState<string[]>(() => JSON.parse(cls.savingThrows));
   const [skillChoiceCount, setSkillChoiceCount] = useState(cls.skillChoiceCount);
   const [skillPool, setSkillPool] = useState<string[]>(() => JSON.parse(cls.skillChoicePool));
@@ -119,7 +127,7 @@ export function ClassInfoForm({ cls }: Props) {
           hitDie,
           armorProficiencies: armorProfs,
           weaponProficiencies: weaponProfs,
-          toolProficiencies: toolProfs,
+          toolIds,
           savingThrows,
           skillChoiceCount,
           skillChoicePool: skillPool,
@@ -200,22 +208,24 @@ export function ClassInfoForm({ cls }: Props) {
       </div>
 
       {/* Tool Proficiencies */}
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <label className="text-sm font-medium">Tool Proficiencies</label>
-        <p className="text-xs text-muted-foreground">Comma-separated, e.g. "Thieves' Tools, Disguise Kit"</p>
-        <Input
-          placeholder="None"
-          value={toolProfs.join(", ")}
-          onChange={(e) => {
-            setToolProfs(
-              e.target.value
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean)
+        <div className="space-y-3">
+          {TOOL_CATEGORY_ORDER.map((cat) => {
+            const group = tools.filter((t) => t.category === cat);
+            if (!group.length) return null;
+            return (
+              <div key={cat} className="space-y-1.5">
+                <p className="text-xs font-medium text-muted-foreground">{CATEGORY_LABELS[cat]}</p>
+                <ToggleGroup
+                  options={group.map((t) => ({ value: t.id, label: t.name }))}
+                  selected={toolIds}
+                  onChange={(v) => { setToolIds(v); touch(); }}
+                />
+              </div>
             );
-            touch();
-          }}
-        />
+          })}
+        </div>
       </div>
 
       <Separator />

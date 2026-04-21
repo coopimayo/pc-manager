@@ -12,7 +12,7 @@ export async function updateClass(
     hitDie: number;
     armorProficiencies: string[];
     weaponProficiencies: string[];
-    toolProficiencies: string[];
+    toolIds: string[];
     savingThrows: string[];
     skillChoiceCount: number;
     skillChoicePool: string[];
@@ -20,22 +20,27 @@ export async function updateClass(
     spellcastingAbility: string | null;
   }
 ) {
-  await prisma.class.update({
-    where: { id },
-    data: {
-      name: data.name.trim(),
-      description: data.description.trim(),
-      hitDie: data.hitDie,
-      armorProficiencies: JSON.stringify(data.armorProficiencies),
-      weaponProficiencies: JSON.stringify(data.weaponProficiencies),
-      toolProficiencies: JSON.stringify(data.toolProficiencies),
-      savingThrows: JSON.stringify(data.savingThrows),
-      skillChoiceCount: data.skillChoiceCount,
-      skillChoicePool: JSON.stringify(data.skillChoicePool),
-      spellcastingType: data.spellcastingType as never,
-      spellcastingAbility: (data.spellcastingAbility ?? null) as never,
-    },
-  });
+  await prisma.$transaction([
+    prisma.class.update({
+      where: { id },
+      data: {
+        name: data.name.trim(),
+        description: data.description.trim(),
+        hitDie: data.hitDie,
+        armorProficiencies: JSON.stringify(data.armorProficiencies),
+        weaponProficiencies: JSON.stringify(data.weaponProficiencies),
+        savingThrows: JSON.stringify(data.savingThrows),
+        skillChoiceCount: data.skillChoiceCount,
+        skillChoicePool: JSON.stringify(data.skillChoicePool),
+        spellcastingType: data.spellcastingType as never,
+        spellcastingAbility: (data.spellcastingAbility ?? null) as never,
+      },
+    }),
+    prisma.classToolProficiency.deleteMany({ where: { classId: id } }),
+    ...data.toolIds.map((toolId) =>
+      prisma.classToolProficiency.create({ data: { classId: id, toolId } })
+    ),
+  ]);
   revalidatePath(`/classes/${id}`);
   revalidatePath("/classes");
 }

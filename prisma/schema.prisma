@@ -28,6 +28,13 @@ datasource db {
 //   SPELL_GRANT                    → spell slug e.g. "light"
 //   HP_BONUS_PER_LEVEL             → number string e.g. "1"
 //   FEATURE_SPECIAL                → short key; description carries the mechanic
+enum ToolCategory {
+  ARTISAN
+  GAMING_SET
+  MUSICAL_INSTRUMENT
+  MISCELLANEOUS
+}
+
 enum EffectType {
   RESISTANCE
   IMMUNITY
@@ -262,6 +269,36 @@ model SpeciesFeature {
 }
 
 // ─────────────────────────────────────────
+// TOOLS
+// ─────────────────────────────────────────
+
+model Tool {
+  id       String       @id @default(cuid())
+  slug     String       @unique
+  name     String
+  category ToolCategory
+  costGp   Float?
+  weightLb Float?
+
+  backgrounds          Background[]
+  classProficiencies   ClassToolProficiency[]
+
+  @@map("tools")
+}
+
+model ClassToolProficiency {
+  id      String @id @default(cuid())
+  classId String
+  class   Class  @relation(fields: [classId], references: [id])
+  toolId  String
+  tool    Tool   @relation(fields: [toolId], references: [id])
+
+  @@unique([classId, toolId])
+  @@index([classId])
+  @@map("class_tool_proficiencies")
+}
+
+// ─────────────────────────────────────────
 // BACKGROUND
 // ─────────────────────────────────────────
 
@@ -275,8 +312,8 @@ model Background {
   // 2024 PHB: exactly two skill proficiencies
   // JSON array of Skill enum strings e.g. ["PERCEPTION","INSIGHT"]
   skillProficiencies String @default("[]")
-  // e.g. "Thieves' Tools" — null if none
-  toolProficiency    String?
+  toolId             String?
+  tool               Tool?  @relation(fields: [toolId], references: [id])
 
   // 2024 PHB: the pool of abilities the player distributes their +2/+1 bonus across.
   // The player assigns +2 to one ability and +1 to another (or +1 to all three).
@@ -319,7 +356,6 @@ model Class {
   // Proficiencies granted at 1st level (JSON arrays of strings)
   armorProficiencies  String @default("[]")
   weaponProficiencies String @default("[]")
-  toolProficiencies   String @default("[]")
   // JSON array of AbilityScore strings e.g. ["STR","CON"]
   savingThrows        String @default("[]")
 
@@ -334,9 +370,10 @@ model Class {
   // e.g. {"STR": 13} or {"STR": 13, "WIS": 13}
   multiclassPrerequisites String?
 
-  features   ClassFeature[]
-  subclasses Subclass[]
-  characters CharacterClass[]
+  features          ClassFeature[]
+  subclasses        Subclass[]
+  characters        CharacterClass[]
+  toolProficiencies ClassToolProficiency[]
 
   @@map("classes")
 }

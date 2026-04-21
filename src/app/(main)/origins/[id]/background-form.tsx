@@ -3,8 +3,15 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { updateBackground } from "./actions";
-import type { Background } from "@/generated/prisma/client";
+import type { Background, Tool, ToolCategory } from "@/generated/prisma/client";
 import { Loader2 } from "lucide-react";
 
 const ALL_SKILLS: { value: string; label: string }[] = [
@@ -28,17 +35,22 @@ const ALL_SKILLS: { value: string; label: string }[] = [
   { value: "SURVIVAL", label: "Survival" },
 ];
 
-type Props = { background: Background };
+const CATEGORY_LABELS: Record<ToolCategory, string> = {
+  ARTISAN: "Artisan's Tools",
+  GAMING_SET: "Gaming Sets",
+  MUSICAL_INSTRUMENT: "Musical Instruments",
+  MISCELLANEOUS: "Miscellaneous",
+};
 
-export function BackgroundForm({ background }: Props) {
+type Props = { background: Background; tools: Tool[] };
+
+export function BackgroundForm({ background, tools }: Props) {
   const [name, setName] = useState(background.name);
   const [description, setDescription] = useState(background.description);
   const [skills, setSkills] = useState<string[]>(
     () => JSON.parse(background.skillProficiencies) as string[]
   );
-  const [toolProficiency, setToolProficiency] = useState(
-    background.toolProficiency ?? ""
-  );
+  const [toolId, setToolId] = useState(background.toolId ?? "");
   const [languages, setLanguages] = useState(background.languages ?? "");
   const [equipment, setEquipment] = useState(background.equipment ?? "");
   const [saved, setSaved] = useState(false);
@@ -62,7 +74,7 @@ export function BackgroundForm({ background }: Props) {
           name,
           description,
           skillProficiencies: skills,
-          toolProficiency,
+          toolId: toolId || null,
           languages,
           equipment,
         });
@@ -73,15 +85,19 @@ export function BackgroundForm({ background }: Props) {
     });
   }
 
+  // Group tools by category for the select
+  const categories = (["ARTISAN", "GAMING_SET", "MUSICAL_INSTRUMENT", "MISCELLANEOUS"] as ToolCategory[]);
+  const byCategory = Object.fromEntries(
+    categories.map((cat) => [cat, tools.filter((t) => t.category === cat)])
+  ) as Record<ToolCategory, Tool[]>;
+
   return (
     <div className="space-y-6">
-      {/* Name */}
       <div className="space-y-1.5">
         <label className="text-sm font-medium">Name</label>
         <Input value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} />
       </div>
 
-      {/* Description */}
       <div className="space-y-1.5">
         <label className="text-sm font-medium">Description</label>
         <textarea
@@ -92,7 +108,6 @@ export function BackgroundForm({ background }: Props) {
         />
       </div>
 
-      {/* Skill proficiencies */}
       <div className="space-y-2">
         <label className="text-sm font-medium">Skill Proficiencies</label>
         <p className="text-xs text-muted-foreground">Select the skills this background grants.</p>
@@ -117,17 +132,37 @@ export function BackgroundForm({ background }: Props) {
         </div>
       </div>
 
-      {/* Tool proficiency */}
       <div className="space-y-1.5">
         <label className="text-sm font-medium">Tool Proficiency</label>
-        <Input
-          placeholder="e.g. Thieves' Tools, or leave blank for none"
-          value={toolProficiency}
-          onChange={(e) => { setToolProficiency(e.target.value); setSaved(false); }}
-        />
+        <Select value={toolId || "__none__"} onValueChange={(v) => { setToolId(!v || v === "__none__" ? "" : v); setSaved(false); }}>
+          <SelectTrigger className="w-full">
+            <SelectValue>
+              {(v: string | null) =>
+                v && v !== "__none__"
+                  ? tools.find((t) => t.id === v)?.name ?? "—"
+                  : "None"}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none__">None</SelectItem>
+            {categories.map((cat) =>
+              byCategory[cat].length > 0 ? (
+                <div key={cat}>
+                  <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
+                    {CATEGORY_LABELS[cat]}
+                  </div>
+                  {byCategory[cat].map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+                </div>
+              ) : null
+            )}
+          </SelectContent>
+        </Select>
       </div>
 
-      {/* Languages */}
       <div className="space-y-1.5">
         <label className="text-sm font-medium">Languages</label>
         <Input
@@ -137,7 +172,6 @@ export function BackgroundForm({ background }: Props) {
         />
       </div>
 
-      {/* Equipment */}
       <div className="space-y-1.5">
         <label className="text-sm font-medium">Equipment</label>
         <textarea

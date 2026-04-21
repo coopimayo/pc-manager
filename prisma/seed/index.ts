@@ -212,7 +212,6 @@ async function seedFighter() {
       hitDie: 10,
       armorProficiencies: JSON.stringify(["Light", "Medium", "Heavy", "Shield"]),
       weaponProficiencies: JSON.stringify(["Simple", "Martial"]),
-      toolProficiencies: JSON.stringify([]),
       savingThrows: JSON.stringify(["STR", "CON"]),
       skillChoiceCount: 2,
       skillChoicePool: JSON.stringify([
@@ -252,8 +251,68 @@ async function seedFighter() {
   }
 }
 
+// ─── Tools ──────────────────────────────────────────────────────────────────
+
+type ToolSeed = { slug: string; name: string; category: string; costGp: number | null; weightLb: number | null };
+
+const TOOLS: ToolSeed[] = [
+  // Artisan's tools
+  { slug: "alchemists-supplies",    name: "Alchemist's supplies",    category: "ARTISAN", costGp: 50,   weightLb: 8    },
+  { slug: "brewers-supplies",       name: "Brewer's supplies",       category: "ARTISAN", costGp: 20,   weightLb: 9    },
+  { slug: "calligraphers-supplies", name: "Calligrapher's supplies", category: "ARTISAN", costGp: 10,   weightLb: 5    },
+  { slug: "carpenters-tools",       name: "Carpenter's tools",       category: "ARTISAN", costGp: 8,    weightLb: 6    },
+  { slug: "cartographers-tools",    name: "Cartographer's tools",    category: "ARTISAN", costGp: 15,   weightLb: 6    },
+  { slug: "cobblers-tools",         name: "Cobbler's tools",         category: "ARTISAN", costGp: 5,    weightLb: 5    },
+  { slug: "cooks-utensils",         name: "Cook's utensils",         category: "ARTISAN", costGp: 1,    weightLb: 8    },
+  { slug: "glassblowers-tools",     name: "Glassblower's tools",     category: "ARTISAN", costGp: 30,   weightLb: 5    },
+  { slug: "jewelers-tools",         name: "Jeweler's tools",         category: "ARTISAN", costGp: 25,   weightLb: 2    },
+  { slug: "leatherworkers-tools",   name: "Leatherworker's tools",   category: "ARTISAN", costGp: 5,    weightLb: 5    },
+  { slug: "masons-tools",           name: "Mason's tools",           category: "ARTISAN", costGp: 10,   weightLb: 8    },
+  { slug: "painters-supplies",      name: "Painter's supplies",      category: "ARTISAN", costGp: 10,   weightLb: 5    },
+  { slug: "potters-tools",          name: "Potter's tools",          category: "ARTISAN", costGp: 10,   weightLb: 3    },
+  { slug: "smiths-tools",           name: "Smith's tools",           category: "ARTISAN", costGp: 20,   weightLb: 8    },
+  { slug: "tinkers-tools",          name: "Tinker's tools",          category: "ARTISAN", costGp: 50,   weightLb: 10   },
+  { slug: "weavers-tools",          name: "Weaver's tools",          category: "ARTISAN", costGp: 1,    weightLb: 5    },
+  { slug: "woodcarvers-tools",      name: "Woodcarver's tools",      category: "ARTISAN", costGp: 1,    weightLb: 5    },
+  // Gaming sets
+  { slug: "dice-set",               name: "Dice set",                category: "GAMING_SET", costGp: 0.1,  weightLb: null },
+  { slug: "dragonchess-set",        name: "Dragonchess set",         category: "GAMING_SET", costGp: 1,    weightLb: 0.5  },
+  { slug: "playing-card-set",       name: "Playing card set",        category: "GAMING_SET", costGp: 0.5,  weightLb: null },
+  { slug: "three-dragon-ante-set",  name: "Three-Dragon Ante set",   category: "GAMING_SET", costGp: 1,    weightLb: null },
+  // Musical instruments
+  { slug: "bagpipes",               name: "Bagpipes",                category: "MUSICAL_INSTRUMENT", costGp: 30,   weightLb: 6    },
+  { slug: "drum",                   name: "Drum",                    category: "MUSICAL_INSTRUMENT", costGp: 6,    weightLb: 3    },
+  { slug: "dulcimer",               name: "Dulcimer",                category: "MUSICAL_INSTRUMENT", costGp: 25,   weightLb: 10   },
+  { slug: "flute",                  name: "Flute",                   category: "MUSICAL_INSTRUMENT", costGp: 2,    weightLb: 1    },
+  { slug: "lute",                   name: "Lute",                    category: "MUSICAL_INSTRUMENT", costGp: 35,   weightLb: 2    },
+  { slug: "lyre",                   name: "Lyre",                    category: "MUSICAL_INSTRUMENT", costGp: 30,   weightLb: 2    },
+  { slug: "horn",                   name: "Horn",                    category: "MUSICAL_INSTRUMENT", costGp: 3,    weightLb: 2    },
+  { slug: "pan-flute",              name: "Pan flute",               category: "MUSICAL_INSTRUMENT", costGp: 12,   weightLb: 2    },
+  { slug: "shawm",                  name: "Shawm",                   category: "MUSICAL_INSTRUMENT", costGp: 2,    weightLb: 1    },
+  { slug: "viol",                   name: "Viol",                    category: "MUSICAL_INSTRUMENT", costGp: 30,   weightLb: 1    },
+  // Miscellaneous
+  { slug: "disguise-kit",           name: "Disguise kit",            category: "MISCELLANEOUS", costGp: 25,   weightLb: 3    },
+  { slug: "forgery-kit",            name: "Forgery kit",             category: "MISCELLANEOUS", costGp: 15,   weightLb: 5    },
+  { slug: "herbalism-kit",          name: "Herbalism kit",           category: "MISCELLANEOUS", costGp: 5,    weightLb: 3    },
+  { slug: "navigators-tools",       name: "Navigator's tools",       category: "MISCELLANEOUS", costGp: 25,   weightLb: 2    },
+  { slug: "poisoners-kit",          name: "Poisoner's kit",          category: "MISCELLANEOUS", costGp: 50,   weightLb: 2    },
+  { slug: "thieves-tools",          name: "Thieves' tools",          category: "MISCELLANEOUS", costGp: 25,   weightLb: 1    },
+];
+
+async function seedTools() {
+  for (const t of TOOLS) {
+    await prisma.tool.upsert({
+      where: { slug: t.slug },
+      update: { name: t.name, costGp: t.costGp, weightLb: t.weightLb },
+      create: { slug: t.slug, name: t.name, category: t.category as never, costGp: t.costGp, weightLb: t.weightLb },
+    });
+  }
+  console.log(`  Upserted ${TOOLS.length} tools`);
+}
+
 async function main() {
   console.log("Seeding…");
+  await seedTools();
   await seedFighter();
   console.log("Done.");
 }

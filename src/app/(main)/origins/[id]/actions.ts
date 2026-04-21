@@ -9,7 +9,7 @@ export async function updateBackground(
     name: string;
     description: string;
     skillProficiencies: string[];
-    toolProficiency: string;
+    toolId: string | null;
     languages: string;
     equipment: string;
   }
@@ -20,7 +20,7 @@ export async function updateBackground(
       name: data.name.trim(),
       description: data.description.trim(),
       skillProficiencies: JSON.stringify(data.skillProficiencies),
-      toolProficiency: data.toolProficiency.trim() || null,
+      toolId: data.toolId || null,
       languages: data.languages.trim() || null,
       equipment: data.equipment.trim() || null,
     },

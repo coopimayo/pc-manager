@@ -16,14 +16,20 @@ export default async function ClassPage({
 }) {
   const { id } = await params;
 
-  const cls = await prisma.class.findUnique({
-    where: { id },
-    include: {
-      features: { where: { subclassId: null }, orderBy: [{ level: "asc" }, { name: "asc" }] },
-    },
-  });
+  const [cls, tools] = await Promise.all([
+    prisma.class.findUnique({
+      where: { id },
+      include: {
+        features: { where: { subclassId: null }, orderBy: [{ level: "asc" }, { name: "asc" }] },
+        toolProficiencies: { include: { tool: true } },
+      },
+    }),
+    prisma.tool.findMany({ orderBy: [{ category: "asc" }, { name: "asc" }] }),
+  ]);
 
   if (!cls) notFound();
+
+  const initialToolIds = cls.toolProficiencies.map((tp) => tp.toolId);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -36,7 +42,7 @@ export default async function ClassPage({
 
       <Card>
         <CardContent className="pt-6">
-          <ClassInfoForm cls={cls} />
+          <ClassInfoForm cls={cls} tools={tools} initialToolIds={initialToolIds} />
         </CardContent>
       </Card>
 

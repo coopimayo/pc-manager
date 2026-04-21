@@ -11,14 +11,227 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { createCharacter, type CreateCharacterInput } from "./actions";
+import {
+  createCharacter,
+  createNewClass,
+  createNewSpecies,
+  createNewBackground,
+  type CreateCharacterInput,
+} from "./actions";
 import type {
   Species,
   Class,
   Background,
   Alignment,
 } from "@/generated/prisma/client";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Plus, X } from "lucide-react";
+
+const HIT_DICE = [4, 6, 8, 10, 12] as const;
+
+function CreateClassForm({
+  onCreated,
+  onCancel,
+}: {
+  onCreated: (c: Class) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [hitDie, setHitDie] = useState(8);
+  const [error, setError] = useState("");
+  const [isPending, startTransition] = useTransition();
+
+  function submit() {
+    if (!name.trim()) { setError("Name is required."); return; }
+    if (!description.trim()) { setError("Description is required."); return; }
+    setError("");
+    startTransition(async () => {
+      try {
+        const created = await createNewClass({ name, description, hitDie });
+        onCreated(created);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to create class.");
+      }
+    });
+  }
+
+  return (
+    <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold">New Class</p>
+        <button type="button" onClick={onCancel} className="text-muted-foreground hover:text-foreground">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="space-y-2">
+        <label className="text-xs font-medium">Name</label>
+        <Input placeholder="Fighter" value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <div className="space-y-2">
+        <label className="text-xs font-medium">Hit Die</label>
+        <Select value={String(hitDie)} onValueChange={(v) => v && setHitDie(Number(v))}>
+          <SelectTrigger className="w-full">
+            <SelectValue>{(v: string | null) => v ? `d${v}` : "Select…"}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {HIT_DICE.map((d) => (
+              <SelectItem key={d} value={String(d)}>d{d}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-2">
+        <label className="text-xs font-medium">Description</label>
+        <textarea
+          placeholder="A brief description of this class…"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          rows={3}
+          className="w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 resize-none"
+        />
+      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      <div className="flex gap-2 justify-end">
+        <Button variant="outline" size="sm" onClick={onCancel} disabled={isPending}>Cancel</Button>
+        <Button size="sm" onClick={submit} disabled={isPending}>
+          {isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+          Save Class
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function CreateSpeciesForm({
+  onCreated,
+  onCancel,
+}: {
+  onCreated: (s: Species) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [walkSpeed, setWalkSpeed] = useState(30);
+  const [error, setError] = useState("");
+  const [isPending, startTransition] = useTransition();
+
+  function submit() {
+    if (!name.trim()) { setError("Name is required."); return; }
+    if (!description.trim()) { setError("Description is required."); return; }
+    setError("");
+    startTransition(async () => {
+      try {
+        const created = await createNewSpecies({ name, description, walkSpeed });
+        onCreated(created);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to create species.");
+      }
+    });
+  }
+
+  return (
+    <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold">New Species</p>
+        <button type="button" onClick={onCancel} className="text-muted-foreground hover:text-foreground">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="space-y-2">
+        <label className="text-xs font-medium">Name</label>
+        <Input placeholder="Human" value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <div className="space-y-2">
+        <label className="text-xs font-medium">Walk Speed (ft)</label>
+        <Input
+          type="number"
+          min={0}
+          step={5}
+          value={walkSpeed}
+          onChange={(e) => setWalkSpeed(Math.max(0, Number(e.target.value) || 0))}
+        />
+      </div>
+      <div className="space-y-2">
+        <label className="text-xs font-medium">Description</label>
+        <textarea
+          placeholder="A brief description of this species…"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          rows={3}
+          className="w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 resize-none"
+        />
+      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      <div className="flex gap-2 justify-end">
+        <Button variant="outline" size="sm" onClick={onCancel} disabled={isPending}>Cancel</Button>
+        <Button size="sm" onClick={submit} disabled={isPending}>
+          {isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+          Save Species
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function CreateBackgroundForm({
+  onCreated,
+  onCancel,
+}: {
+  onCreated: (b: Background) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [error, setError] = useState("");
+  const [isPending, startTransition] = useTransition();
+
+  function submit() {
+    if (!name.trim()) { setError("Name is required."); return; }
+    if (!description.trim()) { setError("Description is required."); return; }
+    setError("");
+    startTransition(async () => {
+      try {
+        const created = await createNewBackground({ name, description });
+        onCreated(created);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to create background.");
+      }
+    });
+  }
+
+  return (
+    <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold">New Background</p>
+        <button type="button" onClick={onCancel} className="text-muted-foreground hover:text-foreground">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="space-y-2">
+        <label className="text-xs font-medium">Name</label>
+        <Input placeholder="Acolyte" value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <div className="space-y-2">
+        <label className="text-xs font-medium">Description</label>
+        <textarea
+          placeholder="A brief description of this background…"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          rows={3}
+          className="w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 resize-none"
+        />
+      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      <div className="flex gap-2 justify-end">
+        <Button variant="outline" size="sm" onClick={onCancel} disabled={isPending}>Cancel</Button>
+        <Button size="sm" onClick={submit} disabled={isPending}>
+          {isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+          Save Background
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 const STEPS = ["Basics", "Class", "Origins", "Ability Scores"] as const;
 
@@ -70,11 +283,22 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
   // Step 2: Class
   const [classId, setClassId] = useState("");
   const [classLevel, setClassLevel] = useState(1);
+  const [extraClasses, setExtraClasses] = useState<Class[]>([]);
+  const [showNewClass, setShowNewClass] = useState(false);
 
   // Step 3: Origins
   const [speciesId, setSpeciesId] = useState("");
   const [backgroundId, setBackgroundId] = useState("");
   const [alignment, setAlignment] = useState<Alignment | "">("");
+  const [extraSpecies, setExtraSpecies] = useState<Species[]>([]);
+  const [showNewSpecies, setShowNewSpecies] = useState(false);
+  const [extraBackgrounds, setExtraBackgrounds] = useState<Background[]>([]);
+  const [showNewBackground, setShowNewBackground] = useState(false);
+
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+  const allClasses = [...classes, ...extraClasses].sort(byName);
+  const allSpecies = [...species, ...extraSpecies].sort(byName);
+  const allBackgrounds = [...backgrounds, ...extraBackgrounds].sort(byName);
 
   // Step 4: Ability scores
   const [scoreMode, setScoreMode] = useState<"standard" | "custom">("standard");
@@ -166,7 +390,7 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
     });
   }
 
-  const selectedClass = classes.find((c) => c.id === classId);
+  const selectedClass = allClasses.find((c) => c.id === classId);
 
   return (
     <div className="space-y-6">
@@ -230,11 +454,11 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
                   <SelectTrigger className="w-full">
                     <SelectValue>
                       {(v: string | null) =>
-                        v ? classes.find((c) => c.id === v)?.name : "Select a class…"}
+                        v ? allClasses.find((c) => c.id === v)?.name : "Select a class…"}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {classes.map((c) => (
+                    {allClasses.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         {c.name}
                       </SelectItem>
@@ -249,6 +473,26 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
                 <p className="text-sm text-muted-foreground">
                   Hit die: d{selectedClass.hitDie}
                 </p>
+              )}
+              {!showNewClass && (
+                <button
+                  type="button"
+                  onClick={() => setShowNewClass(true)}
+                  className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Create new class
+                </button>
+              )}
+              {showNewClass && (
+                <CreateClassForm
+                  onCreated={(c) => {
+                    setExtraClasses((prev) => [...prev, c]);
+                    setClassId(c.id);
+                    setShowNewClass(false);
+                  }}
+                  onCancel={() => setShowNewClass(false)}
+                />
               )}
               <div className="space-y-2">
                 <label className="text-sm font-medium">Starting Level</label>
@@ -280,18 +524,16 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
             <div className="space-y-4">
               <h2 className="text-lg font-semibold">Origins</h2>
               <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Species
-                </label>
+                <label className="text-sm font-medium">Species</label>
                 <Select value={speciesId} onValueChange={(v) => v && setSpeciesId(v)}>
                   <SelectTrigger className="w-full">
                     <SelectValue>
                       {(v: string | null) =>
-                        v ? species.find((s) => s.id === v)?.name : "Select species…"}
+                        v ? allSpecies.find((s) => s.id === v)?.name : "Select species…"}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {species.map((s) => (
+                    {allSpecies.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.name}
                       </SelectItem>
@@ -302,17 +544,37 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
                   <p className="text-sm text-destructive">{errors.speciesId}</p>
                 )}
               </div>
+              {!showNewSpecies && (
+                <button
+                  type="button"
+                  onClick={() => setShowNewSpecies(true)}
+                  className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Create new species
+                </button>
+              )}
+              {showNewSpecies && (
+                <CreateSpeciesForm
+                  onCreated={(s) => {
+                    setExtraSpecies((prev) => [...prev, s]);
+                    setSpeciesId(s.id);
+                    setShowNewSpecies(false);
+                  }}
+                  onCancel={() => setShowNewSpecies(false)}
+                />
+              )}
               <div className="space-y-2">
                 <label className="text-sm font-medium">Background</label>
                 <Select value={backgroundId} onValueChange={(v) => v && setBackgroundId(v)}>
                   <SelectTrigger className="w-full">
                     <SelectValue>
                       {(v: string | null) =>
-                        v ? backgrounds.find((b) => b.id === v)?.name : "Select background…"}
+                        v ? allBackgrounds.find((b) => b.id === v)?.name : "Select background…"}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {backgrounds.map((b) => (
+                    {allBackgrounds.map((b) => (
                       <SelectItem key={b.id} value={b.id}>
                         {b.name}
                       </SelectItem>
@@ -323,6 +585,26 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
                   <p className="text-sm text-destructive">{errors.backgroundId}</p>
                 )}
               </div>
+              {!showNewBackground && (
+                <button
+                  type="button"
+                  onClick={() => setShowNewBackground(true)}
+                  className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Create new background
+                </button>
+              )}
+              {showNewBackground && (
+                <CreateBackgroundForm
+                  onCreated={(b) => {
+                    setExtraBackgrounds((prev) => [...prev, b]);
+                    setBackgroundId(b.id);
+                    setShowNewBackground(false);
+                  }}
+                  onCancel={() => setShowNewBackground(false)}
+                />
+              )}
               <div className="space-y-2">
                 <label className="text-sm font-medium">Alignment</label>
                 <Select

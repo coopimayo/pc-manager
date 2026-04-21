@@ -2,7 +2,54 @@
 
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
-import type { Alignment } from "@/generated/prisma/client";
+import type { Alignment, Class, Species, Background } from "@/generated/prisma/client";
+
+function toSlug(name: string) {
+  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+export async function createNewClass(input: {
+  name: string;
+  description: string;
+  hitDie: number;
+}): Promise<Class> {
+  return prisma.class.create({
+    data: {
+      slug: toSlug(input.name),
+      name: input.name.trim(),
+      description: input.description.trim(),
+      hitDie: input.hitDie,
+    },
+  });
+}
+
+export async function createNewSpecies(input: {
+  name: string;
+  description: string;
+  walkSpeed: number;
+}): Promise<Species> {
+  return prisma.species.create({
+    data: {
+      slug: toSlug(input.name),
+      name: input.name.trim(),
+      description: input.description.trim(),
+      walkSpeed: input.walkSpeed,
+    },
+  });
+}
+
+export async function createNewBackground(input: {
+  name: string;
+  description: string;
+}): Promise<Background> {
+  return prisma.background.create({
+    data: {
+      slug: toSlug(input.name),
+      name: input.name.trim(),
+      description: input.description.trim(),
+    },
+  });
+}
 
 export async function deleteCharacter(id: string) {
   await prisma.character.delete({ where: { id } });

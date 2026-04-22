@@ -23,6 +23,7 @@ import type {
   Class,
   Background,
   Alignment,
+  Language,
 } from "@/generated/prisma/client";
 import { ChevronLeft, ChevronRight, Loader2, Plus, X } from "lucide-react";
 
@@ -265,6 +266,7 @@ type Props = {
   species: Species[];
   classes: Class[];
   backgrounds: Background[];
+  allLanguages: Language[];
 };
 
 function modifier(score: number) {
@@ -272,7 +274,7 @@ function modifier(score: number) {
   return mod >= 0 ? `+${mod}` : `${mod}`;
 }
 
-export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
+export function CharacterCreateForm({ species, classes, backgrounds, allLanguages }: Props) {
   const [step, setStep] = useState(0);
   const [isPending, startTransition] = useTransition();
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
@@ -294,11 +296,25 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
   const [showNewSpecies, setShowNewSpecies] = useState(false);
   const [extraBackgrounds, setExtraBackgrounds] = useState<Background[]>([]);
   const [showNewBackground, setShowNewBackground] = useState(false);
+  const [chosenLanguageSlugs, setChosenLanguageSlugs] = useState<string[]>([]);
 
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
   const allClasses = [...classes, ...extraClasses].sort(byName);
   const allSpecies = [...species, ...extraSpecies].sort(byName);
   const allBackgrounds = [...backgrounds, ...extraBackgrounds].sort(byName);
+
+  const selectedBackground = allBackgrounds.find((b) => b.id === backgroundId) ?? null;
+  const requiredLanguages = selectedBackground?.languageCount ?? 0;
+  const standardLanguages = allLanguages.filter((l) => !l.isExotic);
+  const exoticLanguages = allLanguages.filter((l) => l.isExotic);
+
+  function toggleLanguage(slug: string) {
+    setChosenLanguageSlugs((prev) => {
+      if (prev.includes(slug)) return prev.filter((s) => s !== slug);
+      if (prev.length >= requiredLanguages) return prev;
+      return [...prev, slug];
+    });
+  }
 
   // Step 4: Ability scores
   const [scoreMode, setScoreMode] = useState<"standard" | "custom">("standard");
@@ -340,6 +356,9 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
       if (!speciesId) errs.speciesId = "Please select a species.";
       if (!backgroundId) errs.backgroundId = "Please select a background.";
       if (!alignment) errs.alignment = "Please select an alignment.";
+      if (requiredLanguages > 0 && chosenLanguageSlugs.length < requiredLanguages) {
+        errs.languages = `Choose ${requiredLanguages} language${requiredLanguages > 1 ? "s" : ""}.`;
+      }
     }
     if (step === 3 && scoreMode === "standard") {
       const unassigned = STAT_KEYS.filter((s) => assignments[s.key] === null);
@@ -383,6 +402,7 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
         alignment: alignment as Alignment,
         speciesId,
         backgroundId,
+        languageSlugs: chosenLanguageSlugs,
         classId,
         classLevel,
         ...resolvedScores(),
@@ -566,7 +586,7 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
               )}
               <div className="space-y-2">
                 <label className="text-sm font-medium">Background</label>
-                <Select value={backgroundId} onValueChange={(v) => v && setBackgroundId(v)}>
+                <Select value={backgroundId} onValueChange={(v) => { if (v) { setBackgroundId(v); setChosenLanguageSlugs([]); } }}>
                   <SelectTrigger className="w-full">
                     <SelectValue>
                       {(v: string | null) =>
@@ -600,10 +620,77 @@ export function CharacterCreateForm({ species, classes, backgrounds }: Props) {
                   onCreated={(b) => {
                     setExtraBackgrounds((prev) => [...prev, b]);
                     setBackgroundId(b.id);
+                    setChosenLanguageSlugs([]);
                     setShowNewBackground(false);
                   }}
                   onCancel={() => setShowNewBackground(false)}
                 />
+              )}
+              {requiredLanguages > 0 && (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">
+                    Languages{" "}
+                    <span className="text-muted-foreground font-normal">
+                      ({chosenLanguageSlugs.length}/{requiredLanguages} chosen)
+                    </span>
+                  </label>
+                  <p className="text-xs text-muted-foreground">
+                    Your background grants {requiredLanguages === 1 ? "1 language" : "2 languages"} of your choice.
+                  </p>
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Standard</p>
+                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                      {standardLanguages.map((lang) => {
+                        const chosen = chosenLanguageSlugs.includes(lang.slug);
+                        const atLimit = !chosen && chosenLanguageSlugs.length >= requiredLanguages;
+                        return (
+                          <button
+                            key={lang.slug}
+                            type="button"
+                            onClick={() => toggleLanguage(lang.slug)}
+                            disabled={atLimit}
+                            className={`rounded-md border px-3 py-1.5 text-left text-sm transition-colors ${
+                              chosen
+                                ? "border-primary bg-primary/10 text-primary font-medium"
+                                : atLimit
+                                ? "border-border text-muted-foreground/40 cursor-not-allowed"
+                                : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                            }`}
+                          >
+                            {lang.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Exotic</p>
+                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                      {exoticLanguages.map((lang) => {
+                        const chosen = chosenLanguageSlugs.includes(lang.slug);
+                        const atLimit = !chosen && chosenLanguageSlugs.length >= requiredLanguages;
+                        return (
+                          <button
+                            key={lang.slug}
+                            type="button"
+                            onClick={() => toggleLanguage(lang.slug)}
+                            disabled={atLimit}
+                            className={`rounded-md border px-3 py-1.5 text-left text-sm transition-colors ${
+                              chosen
+                                ? "border-primary bg-primary/10 text-primary font-medium"
+                                : atLimit
+                                ? "border-border text-muted-foreground/40 cursor-not-allowed"
+                                : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                            }`}
+                          >
+                            {lang.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  {errors.languages && (
+                    <p className="text-sm text-destructive">{errors.languages}</p>
+                  )}
+                </div>
               )}
               <div className="space-y-2">
                 <label className="text-sm font-medium">Alignment</label>

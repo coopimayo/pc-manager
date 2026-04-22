@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { updateBackground } from "./actions";
-import type { Background, Tool, ToolCategory, Language } from "@/generated/prisma/client";
+import type { Background, Tool, ToolCategory } from "@/generated/prisma/client";
 import { Loader2 } from "lucide-react";
 
 const ALL_SKILLS: { value: string; label: string }[] = [
@@ -42,18 +42,17 @@ const CATEGORY_LABELS: Record<ToolCategory, string> = {
   MISCELLANEOUS: "Miscellaneous",
 };
 
-type BackgroundWithLanguages = Background & { languages: Language[] };
-type Props = { background: BackgroundWithLanguages; tools: Tool[]; allLanguages: Language[] };
+type Props = { background: Background; tools: Tool[] };
 
-export function BackgroundForm({ background, tools, allLanguages }: Props) {
+export function BackgroundForm({ background, tools }: Props) {
   const [name, setName] = useState(background.name);
   const [description, setDescription] = useState(background.description);
   const [skills, setSkills] = useState<string[]>(
     () => JSON.parse(background.skillProficiencies) as string[]
   );
   const [toolId, setToolId] = useState(background.toolId ?? "");
-  const [languageSlugs, setLanguageSlugs] = useState<string[]>(
-    () => background.languages.map((l) => l.slug)
+  const [languageCount, setLanguageCount] = useState<0 | 1 | 2>(
+    (background.languageCount as 0 | 1 | 2) ?? 0
   );
   const [equipment, setEquipment] = useState(background.equipment ?? "");
   const [saved, setSaved] = useState(false);
@@ -63,13 +62,6 @@ export function BackgroundForm({ background, tools, allLanguages }: Props) {
   function toggleSkill(value: string) {
     setSkills((prev) =>
       prev.includes(value) ? prev.filter((s) => s !== value) : [...prev, value]
-    );
-    setSaved(false);
-  }
-
-  function toggleLanguage(slug: string) {
-    setLanguageSlugs((prev) =>
-      prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug]
     );
     setSaved(false);
   }
@@ -85,7 +77,7 @@ export function BackgroundForm({ background, tools, allLanguages }: Props) {
           description,
           skillProficiencies: skills,
           toolId: toolId || null,
-          languageSlugs,
+          languageCount,
           equipment,
         });
         setSaved(true);
@@ -99,9 +91,6 @@ export function BackgroundForm({ background, tools, allLanguages }: Props) {
   const byCategory = Object.fromEntries(
     categories.map((cat) => [cat, tools.filter((t) => t.category === cat)])
   ) as Record<ToolCategory, Tool[]>;
-
-  const standardLanguages = allLanguages.filter((l) => !l.isExotic);
-  const exoticLanguages = allLanguages.filter((l) => l.isExotic);
 
   return (
     <div className="space-y-6">
@@ -177,52 +166,24 @@ export function BackgroundForm({ background, tools, allLanguages }: Props) {
 
       <div className="space-y-2">
         <label className="text-sm font-medium">Languages</label>
-        <p className="text-xs text-muted-foreground">Select the languages this background grants.</p>
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Standard</p>
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-              {standardLanguages.map((lang) => {
-                const checked = languageSlugs.includes(lang.slug);
-                return (
-                  <button
-                    key={lang.slug}
-                    type="button"
-                    onClick={() => toggleLanguage(lang.slug)}
-                    className={`rounded-md border px-3 py-1.5 text-left text-sm transition-colors ${
-                      checked
-                        ? "border-primary bg-primary/10 text-primary font-medium"
-                        : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
-                    }`}
-                  >
-                    {lang.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Exotic</p>
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-              {exoticLanguages.map((lang) => {
-                const checked = languageSlugs.includes(lang.slug);
-                return (
-                  <button
-                    key={lang.slug}
-                    type="button"
-                    onClick={() => toggleLanguage(lang.slug)}
-                    className={`rounded-md border px-3 py-1.5 text-left text-sm transition-colors ${
-                      checked
-                        ? "border-primary bg-primary/10 text-primary font-medium"
-                        : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
-                    }`}
-                  >
-                    {lang.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+        <p className="text-xs text-muted-foreground">
+          How many languages the player may choose freely when creating a character with this background.
+        </p>
+        <div className="flex gap-2">
+          {([0, 1, 2] as const).map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => { setLanguageCount(n); setSaved(false); }}
+              className={`rounded-md border px-4 py-1.5 text-sm font-medium transition-colors ${
+                languageCount === n
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
+              }`}
+            >
+              {n}
+            </button>
+          ))}
         </div>
       </div>
 

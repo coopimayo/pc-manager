@@ -10,7 +10,7 @@ export async function updateBackground(
     description: string;
     skillProficiencies: string[];
     toolId: string | null;
-    languageSlugs: string[];
+    languageCount: 0 | 1 | 2;
     equipment: string;
   }
 ) {
@@ -21,7 +21,7 @@ export async function updateBackground(
       description: data.description.trim(),
       skillProficiencies: JSON.stringify(data.skillProficiencies),
       toolId: data.toolId || null,
-      languages: { set: data.languageSlugs.map((slug) => ({ slug })) },
+      languageCount: data.languageCount,
       equipment: data.equipment.trim() || null,
     },
   });

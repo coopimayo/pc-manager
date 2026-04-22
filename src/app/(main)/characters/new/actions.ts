@@ -61,6 +61,7 @@ export type CreateCharacterInput = {
   alignment?: Alignment;
   speciesId?: string;
   backgroundId?: string;
+  languageSlugs?: string[];
   baseStr: number;
   baseDex: number;
   baseCon: number;
@@ -84,6 +85,9 @@ export async function createCharacter(input: CreateCharacterInput) {
       baseInt: input.baseInt,
       baseWis: input.baseWis,
       baseCha: input.baseCha,
+      languages: input.languageSlugs?.length
+        ? { connect: input.languageSlugs.map((slug) => ({ slug })) }
+        : undefined,
       classes: {
         create: {
           classId: input.classId,

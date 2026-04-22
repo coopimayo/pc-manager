@@ -281,8 +281,8 @@ model Language {
   script          String?
   isExotic        Boolean @default(false)
 
-  backgrounds Background[]
   species     Species[]
+  characters  Character[]
 
   @@map("languages")
 }
@@ -343,7 +343,8 @@ model Background {
   originFeatSlug String?
   originFeat     Feat?  @relation("BackgroundOriginFeat", fields: [originFeatSlug], references: [slug])
 
-  languages Language[]
+  // Number of languages the player may choose freely at character creation (0, 1, or 2)
+  languageCount Int @default(0)
 
   // Free-text list of starting equipment
   equipment  String?
@@ -573,6 +574,7 @@ model Character {
   skillProficiencies CharacterSkill[]
   feats              CharacterFeat[]
   spells             CharacterSpell[]
+  languages          Language[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

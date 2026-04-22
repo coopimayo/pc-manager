@@ -2,10 +2,11 @@ import { prisma } from "@/lib/prisma";
 import { CharacterCreateForm } from "./character-form";
 
 export default async function NewCharacterPage() {
-  const [species, classes, backgrounds] = await Promise.all([
+  const [species, classes, backgrounds, allLanguages] = await Promise.all([
     prisma.species.findMany({ orderBy: { name: "asc" } }),
     prisma.class.findMany({ orderBy: { name: "asc" } }),
     prisma.background.findMany({ orderBy: { name: "asc" } }),
+    prisma.language.findMany({ orderBy: [{ isExotic: "asc" }, { name: "asc" }] }),
   ]);
 
   return (
@@ -20,6 +21,7 @@ export default async function NewCharacterPage() {
         species={species}
         classes={classes}
         backgrounds={backgrounds}
+        allLanguages={allLanguages}
       />
     </div>
   );

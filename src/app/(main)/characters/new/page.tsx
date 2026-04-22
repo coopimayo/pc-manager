@@ -3,7 +3,7 @@ import { CharacterCreateForm } from "./character-form";
 
 export default async function NewCharacterPage() {
   const [species, classes, backgrounds, allLanguages] = await Promise.all([
-    prisma.species.findMany({ orderBy: { name: "asc" } }),
+    prisma.species.findMany({ include: { subspecies: { orderBy: { name: "asc" } } }, orderBy: { name: "asc" } }),
     prisma.class.findMany({ orderBy: { name: "asc" } }),
     prisma.background.findMany({ orderBy: { name: "asc" } }),
     prisma.language.findMany({ orderBy: [{ isExotic: "asc" }, { name: "asc" }] }),

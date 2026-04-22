@@ -239,6 +239,9 @@ model Subspecies {
   parentSpeciesId String
   parentSpecies   Species @relation(fields: [parentSpeciesId], references: [id])
 
+  // Fixed ASI this subrace grants on top of the parent species, e.g. {"INT": 1}
+  abilityScoreIncrease String @default("{}")
+
   // Additive modifiers stacked on top of parent species values
   extraWalkSpeed  Int?
   extraFlySpeed   Int?

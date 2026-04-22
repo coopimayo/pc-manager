@@ -20,6 +20,7 @@ import {
 } from "./actions";
 import type {
   Species,
+  Subspecies,
   Class,
   Background,
   Alignment,
@@ -262,8 +263,10 @@ const STAT_KEYS = [
 
 type StatKey = (typeof STAT_KEYS)[number]["key"];
 
+type SpeciesWithSubraces = Species & { subspecies: Subspecies[] };
+
 type Props = {
-  species: Species[];
+  species: SpeciesWithSubraces[];
   classes: Class[];
   backgrounds: Background[];
   allLanguages: Language[];
@@ -290,9 +293,10 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
 
   // Step 3: Origins
   const [speciesId, setSpeciesId] = useState("");
+  const [subspeciesId, setSubspeciesId] = useState("");
   const [backgroundId, setBackgroundId] = useState("");
   const [alignment, setAlignment] = useState<Alignment | "">("");
-  const [extraSpecies, setExtraSpecies] = useState<Species[]>([]);
+  const [extraSpecies, setExtraSpecies] = useState<SpeciesWithSubraces[]>([]);
   const [showNewSpecies, setShowNewSpecies] = useState(false);
   const [extraBackgrounds, setExtraBackgrounds] = useState<Background[]>([]);
   const [showNewBackground, setShowNewBackground] = useState(false);
@@ -307,6 +311,17 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
 
   const selectedBackground = allBackgrounds.find((b) => b.id === backgroundId) ?? null;
   const selectedSpecies = allSpecies.find((s) => s.id === speciesId) ?? null;
+  function selectSpecies(id: string) {
+    setSpeciesId(id);
+    setSubspeciesId("");
+    setFlexibleAsiPicks([]);
+  }
+
+  function selectSubrace(parentId: string, subId: string) {
+    setSpeciesId(parentId);
+    setSubspeciesId(subId);
+    setFlexibleAsiPicks([]);
+  }
   const requiredLanguages = selectedBackground?.languageCount ?? 0;
   const standardLanguages = allLanguages.filter((l) => !l.isExotic && l.slug !== "common");
   const exoticLanguages = allLanguages.filter((l) => l.isExotic);
@@ -377,6 +392,8 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
     }
     if (step === 2) {
       if (!speciesId) errs.speciesId = "Please select a species.";
+      else if (selectedSpecies && selectedSpecies.subspecies.length > 0 && !subspeciesId)
+        errs.speciesId = "Please select a subrace.";
       if (!backgroundId) errs.backgroundId = "Please select a background.";
       if (!alignment) errs.alignment = "Please select an alignment.";
       if (requiredLanguages > 0 && chosenLanguageSlugs.length < requiredLanguages) {
@@ -427,6 +444,7 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
         name: name.trim(),
         alignment: alignment as Alignment,
         speciesId,
+        subspeciesId: subspeciesId || undefined,
         backgroundId,
         languageSlugs: chosenLanguageSlugs,
         speciesAsiChoices: resolvedSpeciesAsiChoices(),
@@ -572,21 +590,54 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
               <h2 className="text-lg font-semibold">Origins</h2>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Species</label>
-                <Select value={speciesId} onValueChange={(v) => { if (v) { setSpeciesId(v); setFlexibleAsiPicks([]); } }}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue>
-                      {(v: string | null) =>
-                        v ? allSpecies.find((s) => s.id === v)?.name : "Select species…"}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {allSpecies.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="space-y-2">
+                  {allSpecies.map((s) => {
+                    const hasSubs = s.subspecies.length > 0;
+                    if (!hasSubs) {
+                      const selected = speciesId === s.id && !subspeciesId;
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => selectSpecies(s.id)}
+                          className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+                            selected
+                              ? "border-primary bg-primary/10 text-primary font-medium"
+                              : "border-border text-foreground hover:border-primary/40"
+                          }`}
+                        >
+                          {s.name}
+                        </button>
+                      );
+                    }
+                    return (
+                      <div key={s.id} className="rounded-lg border border-border">
+                        <div className="px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                          {s.name}
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 px-3 pb-3">
+                          {s.subspecies.map((sub) => {
+                            const selected = speciesId === s.id && subspeciesId === sub.id;
+                            return (
+                              <button
+                                key={sub.id}
+                                type="button"
+                                onClick={() => selectSubrace(s.id, sub.id)}
+                                className={`rounded-md border px-3 py-2 text-left text-sm transition-colors ${
+                                  selected
+                                    ? "border-primary bg-primary/10 text-primary font-medium"
+                                    : "border-border text-foreground hover:border-primary/40"
+                                }`}
+                              >
+                                {sub.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
                 {errors.speciesId && (
                   <p className="text-sm text-destructive">{errors.speciesId}</p>
                 )}
@@ -604,9 +655,8 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
               {showNewSpecies && (
                 <CreateSpeciesForm
                   onCreated={(s) => {
-                    setExtraSpecies((prev) => [...prev, s]);
-                    setSpeciesId(s.id);
-                    setFlexibleAsiPicks([]);
+                    setExtraSpecies((prev) => [...prev, { ...s, subspecies: [] }]);
+                    selectSpecies(s.id);
                     setShowNewSpecies(false);
                   }}
                   onCancel={() => setShowNewSpecies(false)}

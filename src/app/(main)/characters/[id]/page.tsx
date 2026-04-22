@@ -19,6 +19,7 @@ import type {
   Tool,
   Subclass,
   Species,
+  Subspecies,
   SpeciesFeature,
   Background,
   CharacterSkill,
@@ -37,6 +38,7 @@ type CharDetail = Character & {
     subclass: Subclass | null;
   })[];
   species: (Species & { features: SpeciesFeature[] }) | null;
+  subspecies: (Subspecies & { features: SpeciesFeature[] }) | null;
   background: (Background & { toolProficiencies: (BackgroundToolProficiency & { tool: Tool })[] }) | null;
   skillProficiencies: CharacterSkill[];
   languages: Language[];
@@ -163,6 +165,7 @@ export default async function CharacterPage({
           orderBy: { classOrder: "asc" },
         },
         species: { include: { features: { orderBy: [{ gainedAtLevel: "asc" }, { name: "asc" }] } } },
+        subspecies: { include: { features: { orderBy: [{ gainedAtLevel: "asc" }, { name: "asc" }] } } },
         background: { include: { toolProficiencies: { include: { tool: true } } } },
         skillProficiencies: true,
         languages: { orderBy: { name: "asc" } },
@@ -195,13 +198,20 @@ export default async function CharacterPage({
     return JSON.parse(character.species.abilityScoreIncreases) as Partial<Record<AbilityScore, number>>;
   })();
 
+  const subraceAsi: Partial<Record<AbilityScore, number>> = character.subspecies
+    ? (JSON.parse(character.subspecies.abilityScoreIncrease) as Partial<Record<AbilityScore, number>>)
+    : {};
+
   const backgroundAsi: Partial<Record<AbilityScore, number>> = character.backgroundAsiChoices
     ? (JSON.parse(character.backgroundAsiChoices) as Partial<Record<AbilityScore, number>>)
     : {};
 
   const ALL_SCORES = ["STR", "DEX", "CON", "INT", "WIS", "CHA"] as AbilityScore[];
   const scores = Object.fromEntries(
-    ALL_SCORES.map((a) => [a, baseScores[a] + (speciesAsi[a] ?? 0) + (backgroundAsi[a] ?? 0)])
+    ALL_SCORES.map((a) => [
+      a,
+      baseScores[a] + (speciesAsi[a] ?? 0) + (subraceAsi[a] ?? 0) + (backgroundAsi[a] ?? 0),
+    ])
   ) as Record<AbilityScore, number>;
 
   const mods = Object.fromEntries(
@@ -309,7 +319,13 @@ export default async function CharacterPage({
         </div>
 
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          {character.species && <span>{character.species.name}</span>}
+          {character.species && (
+            <span>
+              {character.subspecies
+                ? `${character.species.name} (${character.subspecies.name})`
+                : character.species.name}
+            </span>
+          )}
           {character.background && (
             <span>{character.background.name} background</span>
           )}
@@ -556,6 +572,28 @@ export default async function CharacterPage({
               </h3>
               <div className="space-y-2">
                 {character.species.features.map((f) => (
+                  <Card key={f.id}>
+                    <CardContent className="flex items-start gap-3 py-3">
+                      <span className="mt-0.5 flex h-6 min-w-[2.5rem] items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
+                        L{f.gainedAtLevel}
+                      </span>
+                      <div>
+                        <p className="text-sm font-semibold">{f.name}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground whitespace-pre-wrap">{f.description}</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+          {character.subspecies && character.subspecies.features.length > 0 && (
+            <div>
+              <h3 className="mb-2 text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                {character.subspecies.name}
+              </h3>
+              <div className="space-y-2">
+                {character.subspecies.features.map((f) => (
                   <Card key={f.id}>
                     <CardContent className="flex items-start gap-3 py-3">
                       <span className="mt-0.5 flex h-6 min-w-[2.5rem] items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">

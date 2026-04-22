@@ -60,6 +60,7 @@ export type CreateCharacterInput = {
   name: string;
   alignment?: Alignment;
   speciesId?: string;
+  subspeciesId?: string;
   backgroundId?: string;
   languageSlugs?: string[];
   speciesAsiChoices?: Record<string, number>;
@@ -79,6 +80,7 @@ export async function createCharacter(input: CreateCharacterInput) {
       name: input.name,
       alignment: input.alignment ?? null,
       speciesId: input.speciesId ?? null,
+      subspeciesId: input.subspeciesId ?? null,
       backgroundId: input.backgroundId ?? null,
       baseStr: input.baseStr,
       baseDex: input.baseDex,

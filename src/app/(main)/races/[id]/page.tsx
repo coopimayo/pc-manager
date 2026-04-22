@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { ArrowLeft } from "lucide-react";
 import { RaceForm } from "./race-form";
 import { SpeciesFeatureManager } from "./species-feature-manager";
+import { SubraceManager } from "./subrace-manager";
 import { DeleteRaceButton } from "./delete-button";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,10 @@ export default async function RacePage({
       include: {
         languages: true,
         features: { where: { speciesId: { not: null } }, orderBy: [{ gainedAtLevel: "asc" }, { name: "asc" }] },
+        subspecies: {
+          include: { features: { orderBy: [{ gainedAtLevel: "asc" }, { name: "asc" }] } },
+          orderBy: { name: "asc" },
+        },
       },
     }),
     prisma.language.findMany({ orderBy: [{ isExotic: "asc" }, { name: "asc" }] }),
@@ -49,6 +54,10 @@ export default async function RacePage({
       <Separator />
 
       <SpeciesFeatureManager speciesId={species.id} initialFeatures={species.features} />
+
+      <Separator />
+
+      <SubraceManager speciesId={species.id} initialSubraces={species.subspecies} />
     </div>
   );
 }

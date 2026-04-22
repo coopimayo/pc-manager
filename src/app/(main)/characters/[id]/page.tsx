@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Heart, Shield, Zap, Wind, Star } from "lucide-react";
 import { DeleteCharacterButton } from "./delete-button";
+import { LevelUpButton } from "./level-up-button";
 import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -145,27 +146,31 @@ export default async function CharacterPage({
 }) {
   const { id } = await params;
 
-  const character = (await prisma.character.findUnique({
-    where: { id },
-    include: {
-      classes: {
-        include: {
-          class: {
-            include: {
-              features: { where: { subclassId: null }, orderBy: { level: "asc" } },
-              toolProficiencies: { include: { tool: true } },
+  const [character, allClasses] = await Promise.all([
+    prisma.character.findUnique({
+      where: { id },
+      include: {
+        classes: {
+          include: {
+            class: {
+              include: {
+                features: { where: { subclassId: null }, orderBy: { level: "asc" } },
+                toolProficiencies: { include: { tool: true } },
+              },
             },
+            subclass: true,
           },
-          subclass: true,
+          orderBy: { classOrder: "asc" },
         },
-        orderBy: { classOrder: "asc" },
+        species: { include: { features: { orderBy: [{ gainedAtLevel: "asc" }, { name: "asc" }] } } },
+        background: { include: { toolProficiencies: { include: { tool: true } } } },
+        skillProficiencies: true,
+        languages: { orderBy: { name: "asc" } },
       },
-      species: { include: { features: { orderBy: [{ gainedAtLevel: "asc" }, { name: "asc" }] } } },
-      background: { include: { toolProficiencies: { include: { tool: true } } } },
-      skillProficiencies: true,
-      languages: { orderBy: { name: "asc" } },
-    },
-  })) as CharDetail | null;
+    }) as Promise<CharDetail | null>,
+    prisma.class.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
+
 
   if (!character) notFound();
 
@@ -294,6 +299,11 @@ export default async function CharacterPage({
                 <Star className="h-3 w-3" /> Inspired
               </Badge>
             )}
+            <LevelUpButton
+              characterId={character.id}
+              existingClasses={character.classes}
+              allClasses={allClasses}
+            />
             <DeleteCharacterButton id={character.id} name={character.name} />
           </div>
         </div>

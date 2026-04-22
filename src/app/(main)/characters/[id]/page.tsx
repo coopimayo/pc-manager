@@ -172,7 +172,7 @@ export default async function CharacterPage({
   const level = totalLevel(character.classes);
   const pb = profBonus(level);
 
-  const scores: Record<AbilityScore, number> = {
+  const baseScores: Record<AbilityScore, number> = {
     STR: character.baseStr,
     DEX: character.baseDex,
     CON: character.baseCon,
@@ -180,6 +180,25 @@ export default async function CharacterPage({
     WIS: character.baseWis,
     CHA: character.baseCha,
   };
+
+  const speciesAsi: Partial<Record<AbilityScore, number>> = (() => {
+    if (!character.species) return {};
+    if (character.species.flexibleAsi)
+      return character.speciesAsiChoices
+        ? (JSON.parse(character.speciesAsiChoices) as Partial<Record<AbilityScore, number>>)
+        : {};
+    return JSON.parse(character.species.abilityScoreIncreases) as Partial<Record<AbilityScore, number>>;
+  })();
+
+  const backgroundAsi: Partial<Record<AbilityScore, number>> = character.backgroundAsiChoices
+    ? (JSON.parse(character.backgroundAsiChoices) as Partial<Record<AbilityScore, number>>)
+    : {};
+
+  const ALL_SCORES = ["STR", "DEX", "CON", "INT", "WIS", "CHA"] as AbilityScore[];
+  const scores = Object.fromEntries(
+    ALL_SCORES.map((a) => [a, baseScores[a] + (speciesAsi[a] ?? 0) + (backgroundAsi[a] ?? 0)])
+  ) as Record<AbilityScore, number>;
+
   const mods = Object.fromEntries(
     Object.entries(scores).map(([k, v]) => [k, abilityMod(v)])
   ) as Record<AbilityScore, number>;

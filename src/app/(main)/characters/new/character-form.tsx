@@ -305,7 +305,7 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
 
   const selectedBackground = allBackgrounds.find((b) => b.id === backgroundId) ?? null;
   const requiredLanguages = selectedBackground?.languageCount ?? 0;
-  const standardLanguages = allLanguages.filter((l) => !l.isExotic);
+  const standardLanguages = allLanguages.filter((l) => !l.isExotic && l.slug !== "common");
   const exoticLanguages = allLanguages.filter((l) => l.isExotic);
 
   function toggleLanguage(slug: string) {

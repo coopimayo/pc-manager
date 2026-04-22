@@ -13,10 +13,14 @@ import type {
   CharacterClass,
   Class,
   ClassFeature,
+  ClassToolProficiency,
+  BackgroundToolProficiency,
+  Tool,
   Subclass,
   Species,
   Background,
   CharacterSkill,
+  Language,
   Skill,
   AbilityScore,
   ProficiencyLevel,
@@ -24,12 +28,16 @@ import type {
 
 type CharDetail = Character & {
   classes: (CharacterClass & {
-    class: Class & { features: ClassFeature[] };
+    class: Class & {
+      features: ClassFeature[];
+      toolProficiencies: (ClassToolProficiency & { tool: Tool })[];
+    };
     subclass: Subclass | null;
   })[];
   species: Species | null;
-  background: Background | null;
+  background: (Background & { toolProficiencies: (BackgroundToolProficiency & { tool: Tool })[] }) | null;
   skillProficiencies: CharacterSkill[];
+  languages: Language[];
 };
 
 const SKILL_ABILITY: Record<Skill, AbilityScore> = {
@@ -141,14 +149,20 @@ export default async function CharacterPage({
     include: {
       classes: {
         include: {
-          class: { include: { features: { where: { subclassId: null }, orderBy: { level: "asc" } } } },
+          class: {
+            include: {
+              features: { where: { subclassId: null }, orderBy: { level: "asc" } },
+              toolProficiencies: { include: { tool: true } },
+            },
+          },
           subclass: true,
         },
         orderBy: { classOrder: "asc" },
       },
       species: true,
-      background: true,
+      background: { include: { toolProficiencies: { include: { tool: true } } } },
       skillProficiencies: true,
+      languages: { orderBy: { name: "asc" } },
     },
   })) as CharDetail | null;
 
@@ -201,6 +215,31 @@ export default async function CharacterPage({
     if (prof === "EXPERTISE") return base + pb * 2;
     return base;
   }
+
+  const armorProfs = [...new Set(
+    character.classes.flatMap((cc) => JSON.parse(cc.class.armorProficiencies) as string[])
+  )];
+  const weaponProfs = [...new Set(
+    character.classes.flatMap((cc) => JSON.parse(cc.class.weaponProficiencies) as string[])
+  )];
+  const toolProfsSeen = new Set<string>();
+  const toolProfs: Tool[] = [];
+  for (const cc of character.classes) {
+    for (const tp of cc.class.toolProficiencies) {
+      if (!toolProfsSeen.has(tp.tool.id)) {
+        toolProfsSeen.add(tp.tool.id);
+        toolProfs.push(tp.tool);
+      }
+    }
+  }
+  for (const bp of character.background?.toolProficiencies ?? []) {
+    if (!toolProfsSeen.has(bp.tool.id)) {
+      toolProfsSeen.add(bp.tool.id);
+      toolProfs.push(bp.tool);
+    }
+  }
+
+  const languages = ["Common", ...character.languages.map((l) => l.name)];
 
   const classLabel =
     character.classes.length > 0
@@ -414,6 +453,36 @@ export default async function CharacterPage({
               </CardContent>
             </Card>
           </div>
+          {/* Proficiencies & Languages */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Proficiencies &amp; Languages</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              {armorProfs.length > 0 && (
+                <div className="flex gap-2">
+                  <span className="w-28 shrink-0 text-muted-foreground">Armor</span>
+                  <span>{armorProfs.join(", ")}</span>
+                </div>
+              )}
+              {weaponProfs.length > 0 && (
+                <div className="flex gap-2">
+                  <span className="w-28 shrink-0 text-muted-foreground">Weapons</span>
+                  <span>{weaponProfs.join(", ")}</span>
+                </div>
+              )}
+              {toolProfs.length > 0 && (
+                <div className="flex gap-2">
+                  <span className="w-28 shrink-0 text-muted-foreground">Tools</span>
+                  <span>{toolProfs.map((t) => t.name).join(", ")}</span>
+                </div>
+              )}
+              <div className="flex gap-2">
+                <span className="w-28 shrink-0 text-muted-foreground">Languages</span>
+                <span>{languages.join(", ")}</span>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="skills">

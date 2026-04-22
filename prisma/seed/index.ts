@@ -310,10 +310,53 @@ async function seedTools() {
   console.log(`  Upserted ${TOOLS.length} tools`);
 }
 
+// ─── Languages ──────────────────────────────────────────────────────────────
+
+type LanguageSeed = {
+  slug: string;
+  name: string;
+  typicalSpeakers: string | null;
+  script: string | null;
+  isExotic: boolean;
+};
+
+const LANGUAGES: LanguageSeed[] = [
+  // Standard
+  { slug: "common",   name: "Common",   typicalSpeakers: "Humans",            script: "Common",   isExotic: false },
+  { slug: "dwarvish", name: "Dwarvish", typicalSpeakers: "Dwarves",           script: "Dwarvish", isExotic: false },
+  { slug: "elvish",   name: "Elvish",   typicalSpeakers: "Elves",             script: "Elvish",   isExotic: false },
+  { slug: "giant",    name: "Giant",    typicalSpeakers: "Ogres, Giants",     script: "Dwarvish", isExotic: false },
+  { slug: "gnomish",  name: "Gnomish",  typicalSpeakers: "Gnomes",            script: "Dwarvish", isExotic: false },
+  { slug: "goblin",   name: "Goblin",   typicalSpeakers: "Goblinoids",        script: "Dwarvish", isExotic: false },
+  { slug: "halfling", name: "Halfling", typicalSpeakers: "Halflings",         script: "Common",   isExotic: false },
+  { slug: "orc",      name: "Orc",      typicalSpeakers: "Orcs",              script: "Dwarvish", isExotic: false },
+  // Exotic
+  { slug: "abyssal",      name: "Abyssal",      typicalSpeakers: "Demons",               script: "Infernal",  isExotic: true },
+  { slug: "celestial",    name: "Celestial",    typicalSpeakers: "Celestials",           script: "Celestial", isExotic: true },
+  { slug: "draconic",     name: "Draconic",     typicalSpeakers: "Dragons, dragonborn",  script: "Draconic",  isExotic: true },
+  { slug: "deep-speech",  name: "Deep Speech",  typicalSpeakers: "Aboleths, cloakers",   script: null,        isExotic: true },
+  { slug: "infernal",     name: "Infernal",     typicalSpeakers: "Devils",               script: "Infernal",  isExotic: true },
+  { slug: "primordial",   name: "Primordial",   typicalSpeakers: "Elementals",           script: "Dwarvish",  isExotic: true },
+  { slug: "sylvan",       name: "Sylvan",       typicalSpeakers: "Fey creatures",        script: "Elvish",    isExotic: true },
+  { slug: "undercommon",  name: "Undercommon",  typicalSpeakers: "Underworld traders",   script: "Elvish",    isExotic: true },
+];
+
+async function seedLanguages() {
+  for (const l of LANGUAGES) {
+    await prisma.language.upsert({
+      where: { slug: l.slug },
+      update: { name: l.name, typicalSpeakers: l.typicalSpeakers, script: l.script, isExotic: l.isExotic },
+      create: l,
+    });
+  }
+  console.log(`  Upserted ${LANGUAGES.length} languages`);
+}
+
 async function main() {
   console.log("Seeding…");
   await seedTools();
   await seedFighter();
+  await seedLanguages();
   console.log("Done.");
 }
 

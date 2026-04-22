@@ -1,0 +1,41 @@
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import { Card, CardContent } from "@/components/ui/card";
+import { ArrowLeft } from "lucide-react";
+import { RaceForm } from "./race-form";
+
+export const dynamic = "force-dynamic";
+
+export default async function RacePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const [species, allLanguages] = await Promise.all([
+    prisma.species.findUnique({ where: { id }, include: { languages: true } }),
+    prisma.language.findMany({ orderBy: [{ isExotic: "asc" }, { name: "asc" }] }),
+  ]);
+  if (!species) notFound();
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div className="flex items-center gap-3">
+        <Link
+          href="/races"
+          className="text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <h1 className="text-2xl font-bold">{species.name}</h1>
+      </div>
+
+      <Card>
+        <CardContent className="pt-6">
+          <RaceForm species={species} allLanguages={allLanguages} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -219,6 +219,7 @@ model Species {
   features   SpeciesFeature[]
   subspecies Subspecies[]
   characters Character[]
+  languages  Language[]
 
   @@map("species")
 }
@@ -266,6 +267,24 @@ model SpeciesFeature {
   @@index([speciesId])
   @@index([subspeciesId])
   @@map("species_features")
+}
+
+// ─────────────────────────────────────────
+// LANGUAGES
+// ─────────────────────────────────────────
+
+model Language {
+  id              String  @id @default(cuid())
+  slug            String  @unique
+  name            String
+  typicalSpeakers String?
+  script          String?
+  isExotic        Boolean @default(false)
+
+  backgrounds Background[]
+  species     Species[]
+
+  @@map("languages")
 }
 
 // ─────────────────────────────────────────
@@ -324,8 +343,8 @@ model Background {
   originFeatSlug String?
   originFeat     Feat?  @relation("BackgroundOriginFeat", fields: [originFeatSlug], references: [slug])
 
-  // Free-text description of languages granted e.g. "Two of your choice"
-  languages  String?
+  languages Language[]
+
   // Free-text list of starting equipment
   equipment  String?
 

@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Swords, Users, PlusCircle, BookOpen, Sword, Scroll } from "lucide-react";
+import { Swords, Users, PlusCircle, BookOpen, Sword, Scroll, Dna } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/dashboard", label: "Characters", icon: Users },
   { href: "/characters/new", label: "New Character", icon: PlusCircle },
   { href: "/classes", label: "Classes", icon: Sword },
+  { href: "/races", label: "Races", icon: Dna },
   { href: "/origins", label: "Origins", icon: Scroll },
 ];
 

@@ -13,9 +13,10 @@ export default async function OriginPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [background, tools] = await Promise.all([
-    prisma.background.findUnique({ where: { id } }),
+  const [background, tools, allLanguages] = await Promise.all([
+    prisma.background.findUnique({ where: { id }, include: { languages: true } }),
     prisma.tool.findMany({ orderBy: [{ category: "asc" }, { name: "asc" }] }),
+    prisma.language.findMany({ orderBy: [{ isExotic: "asc" }, { name: "asc" }] }),
   ]);
   if (!background) notFound();
 
@@ -33,7 +34,7 @@ export default async function OriginPage({
 
       <Card>
         <CardContent className="pt-6">
-          <BackgroundForm background={background} tools={tools} />
+          <BackgroundForm background={background} tools={tools} allLanguages={allLanguages} />
         </CardContent>
       </Card>
     </div>

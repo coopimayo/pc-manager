@@ -2,8 +2,10 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import { ArrowLeft } from "lucide-react";
 import { RaceForm } from "./race-form";
+import { SpeciesFeatureManager } from "./species-feature-manager";
 import { DeleteRaceButton } from "./delete-button";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +17,13 @@ export default async function RacePage({
 }) {
   const { id } = await params;
   const [species, allLanguages] = await Promise.all([
-    prisma.species.findUnique({ where: { id }, include: { languages: true } }),
+    prisma.species.findUnique({
+      where: { id },
+      include: {
+        languages: true,
+        features: { where: { speciesId: { not: null } }, orderBy: [{ gainedAtLevel: "asc" }, { name: "asc" }] },
+      },
+    }),
     prisma.language.findMany({ orderBy: [{ isExotic: "asc" }, { name: "asc" }] }),
   ]);
   if (!species) notFound();
@@ -37,6 +45,10 @@ export default async function RacePage({
           <RaceForm species={species} allLanguages={allLanguages} />
         </CardContent>
       </Card>
+
+      <Separator />
+
+      <SpeciesFeatureManager speciesId={species.id} initialFeatures={species.features} />
     </div>
   );
 }

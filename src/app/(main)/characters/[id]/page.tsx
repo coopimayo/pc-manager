@@ -18,6 +18,7 @@ import type {
   Tool,
   Subclass,
   Species,
+  SpeciesFeature,
   Background,
   CharacterSkill,
   Language,
@@ -34,7 +35,7 @@ type CharDetail = Character & {
     };
     subclass: Subclass | null;
   })[];
-  species: Species | null;
+  species: (Species & { features: SpeciesFeature[] }) | null;
   background: (Background & { toolProficiencies: (BackgroundToolProficiency & { tool: Tool })[] }) | null;
   skillProficiencies: CharacterSkill[];
   languages: Language[];
@@ -159,7 +160,7 @@ export default async function CharacterPage({
         },
         orderBy: { classOrder: "asc" },
       },
-      species: true,
+      species: { include: { features: { orderBy: [{ gainedAtLevel: "asc" }, { name: "asc" }] } } },
       background: { include: { toolProficiencies: { include: { tool: true } } } },
       skillProficiencies: true,
       languages: { orderBy: { name: "asc" } },
@@ -519,6 +520,28 @@ export default async function CharacterPage({
         </TabsContent>
 
         <TabsContent value="features" className="space-y-4">
+          {character.species && character.species.features.length > 0 && (
+            <div>
+              <h3 className="mb-2 text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                {character.species.name}
+              </h3>
+              <div className="space-y-2">
+                {character.species.features.map((f) => (
+                  <Card key={f.id}>
+                    <CardContent className="flex items-start gap-3 py-3">
+                      <span className="mt-0.5 flex h-6 min-w-[2.5rem] items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
+                        L{f.gainedAtLevel}
+                      </span>
+                      <div>
+                        <p className="text-sm font-semibold">{f.name}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground whitespace-pre-wrap">{f.description}</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
           {character.classes.map((cc) => {
             const unlocked = cc.class.features.filter((f) => f.level <= cc.level);
             return (

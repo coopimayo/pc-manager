@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 npm run dev          # start dev server (Turbopack)
 npm run build        # production build
-npx prisma migrate dev --name <name>   # create and apply a migration
+npx prisma db push   # sync schema changes to the local DB (no migration files)
 npx prisma generate  # regenerate Prisma client after schema changes
 npm run db:seed      # seed the database
 npm run db:reset     # reset DB and re-seed (destructive)

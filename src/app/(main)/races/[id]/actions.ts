@@ -3,12 +3,18 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { SpeciesFeature } from "@/generated/prisma/client";
 
 export async function updateSpecies(
   id: string,
   data: {
     name: string;
     description: string;
+    walkSpeed: number;
+    sizes: string[];
+    abilityScoreIncreases: Record<string, number>;
+    ageDescription: string;
+    alignmentDescription: string;
     languageSlugs: string[];
   }
 ) {
@@ -17,11 +23,39 @@ export async function updateSpecies(
     data: {
       name: data.name.trim(),
       description: data.description.trim(),
+      walkSpeed: data.walkSpeed,
+      sizes: JSON.stringify(data.sizes),
+      abilityScoreIncreases: JSON.stringify(data.abilityScoreIncreases),
+      ageDescription: data.ageDescription.trim() || null,
+      alignmentDescription: data.alignmentDescription.trim() || null,
       languages: { set: data.languageSlugs.map((slug) => ({ slug })) },
     },
   });
   revalidatePath(`/races/${id}`);
   revalidatePath("/races");
+}
+
+export async function addSpeciesFeature(input: {
+  speciesId: string;
+  name: string;
+  description: string;
+  gainedAtLevel: number;
+}): Promise<SpeciesFeature> {
+  const feature = await prisma.speciesFeature.create({
+    data: {
+      speciesId: input.speciesId,
+      name: input.name.trim(),
+      description: input.description.trim(),
+      gainedAtLevel: input.gainedAtLevel,
+    },
+  });
+  revalidatePath(`/races/${input.speciesId}`);
+  return feature;
+}
+
+export async function deleteSpeciesFeature(featureId: string, speciesId: string) {
+  await prisma.speciesFeature.delete({ where: { id: featureId } });
+  revalidatePath(`/races/${speciesId}`);
 }
 
 export async function deleteSpecies(id: string) {

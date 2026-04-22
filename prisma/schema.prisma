@@ -216,6 +216,11 @@ model Species {
   burrowSpeed Int?
   darkvision  Int?
 
+  // JSON object of ability score increases e.g. {"STR": 2, "DEX": 1}
+  abilityScoreIncreases String @default("{}")
+  ageDescription        String?
+  alignmentDescription  String?
+
   features   SpeciesFeature[]
   subspecies Subspecies[]
   characters Character[]

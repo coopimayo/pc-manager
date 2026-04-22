@@ -297,6 +297,8 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
   const [extraBackgrounds, setExtraBackgrounds] = useState<Background[]>([]);
   const [showNewBackground, setShowNewBackground] = useState(false);
   const [chosenLanguageSlugs, setChosenLanguageSlugs] = useState<string[]>([]);
+  const [flexibleAsiMode, setFlexibleAsiMode] = useState<"2+1" | "1+1+1">("2+1");
+  const [flexibleAsiPicks, setFlexibleAsiPicks] = useState<string[]>([]);
 
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
   const allClasses = [...classes, ...extraClasses].sort(byName);
@@ -304,9 +306,12 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
   const allBackgrounds = [...backgrounds, ...extraBackgrounds].sort(byName);
 
   const selectedBackground = allBackgrounds.find((b) => b.id === backgroundId) ?? null;
+  const selectedSpecies = allSpecies.find((s) => s.id === speciesId) ?? null;
   const requiredLanguages = selectedBackground?.languageCount ?? 0;
   const standardLanguages = allLanguages.filter((l) => !l.isExotic && l.slug !== "common");
   const exoticLanguages = allLanguages.filter((l) => l.isExotic);
+
+  const flexibleAsiRequired = flexibleAsiMode === "2+1" ? 2 : 3;
 
   function toggleLanguage(slug: string) {
     setChosenLanguageSlugs((prev) => {
@@ -314,6 +319,24 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
       if (prev.length >= requiredLanguages) return prev;
       return [...prev, slug];
     });
+  }
+
+  function toggleFlexibleAsiPick(ability: string) {
+    setFlexibleAsiPicks((prev) => {
+      if (prev.includes(ability)) return prev.filter((a) => a !== ability);
+      if (prev.length >= flexibleAsiRequired) return prev;
+      return [...prev, ability];
+    });
+  }
+
+  function resolvedSpeciesAsiChoices(): Record<string, number> | undefined {
+    if (!selectedSpecies?.flexibleAsi) return undefined;
+    if (flexibleAsiMode === "2+1") {
+      if (flexibleAsiPicks.length < 2) return undefined;
+      return { [flexibleAsiPicks[0]]: 2, [flexibleAsiPicks[1]]: 1 };
+    }
+    if (flexibleAsiPicks.length < 3) return undefined;
+    return Object.fromEntries(flexibleAsiPicks.map((a) => [a, 1]));
   }
 
   // Step 4: Ability scores
@@ -359,6 +382,9 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
       if (requiredLanguages > 0 && chosenLanguageSlugs.length < requiredLanguages) {
         errs.languages = `Choose ${requiredLanguages} language${requiredLanguages > 1 ? "s" : ""}.`;
       }
+      if (selectedSpecies?.flexibleAsi && flexibleAsiPicks.length < flexibleAsiRequired) {
+        errs.flexibleAsi = `Choose ${flexibleAsiRequired} ability score${flexibleAsiRequired > 1 ? "s" : ""} for your ASI.`;
+      }
     }
     if (step === 3 && scoreMode === "standard") {
       const unassigned = STAT_KEYS.filter((s) => assignments[s.key] === null);
@@ -403,6 +429,7 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
         speciesId,
         backgroundId,
         languageSlugs: chosenLanguageSlugs,
+        speciesAsiChoices: resolvedSpeciesAsiChoices(),
         classId,
         classLevel,
         ...resolvedScores(),
@@ -545,7 +572,7 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
               <h2 className="text-lg font-semibold">Origins</h2>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Species</label>
-                <Select value={speciesId} onValueChange={(v) => v && setSpeciesId(v)}>
+                <Select value={speciesId} onValueChange={(v) => { if (v) { setSpeciesId(v); setFlexibleAsiPicks([]); } }}>
                   <SelectTrigger className="w-full">
                     <SelectValue>
                       {(v: string | null) =>
@@ -579,10 +606,75 @@ export function CharacterCreateForm({ species, classes, backgrounds, allLanguage
                   onCreated={(s) => {
                     setExtraSpecies((prev) => [...prev, s]);
                     setSpeciesId(s.id);
+                    setFlexibleAsiPicks([]);
                     setShowNewSpecies(false);
                   }}
                   onCancel={() => setShowNewSpecies(false)}
                 />
+              )}
+              {selectedSpecies?.flexibleAsi && (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">
+                    Ability Score Increase{" "}
+                    <span className="text-muted-foreground font-normal">
+                      ({flexibleAsiPicks.length}/{flexibleAsiRequired} chosen)
+                    </span>
+                  </label>
+                  <div className="flex gap-2">
+                    {(["2+1", "1+1+1"] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => { setFlexibleAsiMode(mode); setFlexibleAsiPicks([]); }}
+                        className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
+                          flexibleAsiMode === mode
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                        }`}
+                      >
+                        {mode === "2+1" ? "+2 / +1" : "+1 / +1 / +1"}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {flexibleAsiMode === "2+1"
+                      ? "Choose 2 abilities — first gets +2, second gets +1."
+                      : "Choose 3 abilities — each gets +1."}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(["STR", "DEX", "CON", "INT", "WIS", "CHA"] as const).map((ability) => {
+                      const idx = flexibleAsiPicks.indexOf(ability);
+                      const chosen = idx !== -1;
+                      const atLimit = !chosen && flexibleAsiPicks.length >= flexibleAsiRequired;
+                      const label =
+                        chosen && flexibleAsiMode === "2+1"
+                          ? idx === 0 ? `${ability} +2` : `${ability} +1`
+                          : chosen
+                          ? `${ability} +1`
+                          : ability;
+                      return (
+                        <button
+                          key={ability}
+                          type="button"
+                          onClick={() => toggleFlexibleAsiPick(ability)}
+                          disabled={atLimit}
+                          className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
+                            chosen
+                              ? "border-primary bg-primary/10 text-primary font-medium"
+                              : atLimit
+                              ? "border-border text-muted-foreground/40 cursor-not-allowed"
+                              : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {errors.flexibleAsi && (
+                    <p className="text-sm text-destructive">{errors.flexibleAsi}</p>
+                  )}
+                </div>
               )}
               <div className="space-y-2">
                 <label className="text-sm font-medium">Background</label>

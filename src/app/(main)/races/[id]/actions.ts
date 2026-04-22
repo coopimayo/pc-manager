@@ -12,6 +12,7 @@ export async function updateSpecies(
     description: string;
     walkSpeed: number;
     sizes: string[];
+    flexibleAsi: boolean;
     abilityScoreIncreases: Record<string, number>;
     ageDescription: string;
     alignmentDescription: string;
@@ -25,7 +26,8 @@ export async function updateSpecies(
       description: data.description.trim(),
       walkSpeed: data.walkSpeed,
       sizes: JSON.stringify(data.sizes),
-      abilityScoreIncreases: JSON.stringify(data.abilityScoreIncreases),
+      flexibleAsi: data.flexibleAsi,
+      abilityScoreIncreases: data.flexibleAsi ? "{}" : JSON.stringify(data.abilityScoreIncreases),
       ageDescription: data.ageDescription.trim() || null,
       alignmentDescription: data.alignmentDescription.trim() || null,
       languages: { set: data.languageSlugs.map((slug) => ({ slug })) },

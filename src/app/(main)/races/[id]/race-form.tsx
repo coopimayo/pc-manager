@@ -27,6 +27,7 @@ export function RaceForm({ species, allLanguages }: Props) {
   const [sizes, setSizes] = useState<string[]>(
     () => JSON.parse(species.sizes) as string[]
   );
+  const [flexibleAsi, setFlexibleAsi] = useState(species.flexibleAsi);
   const [asiMap, setAsiMap] = useState<Partial<Record<AbilityScore, number>>>(
     () => JSON.parse(species.abilityScoreIncreases) as Partial<Record<AbilityScore, number>>
   );
@@ -74,6 +75,7 @@ export function RaceForm({ species, allLanguages }: Props) {
           description,
           walkSpeed,
           sizes,
+          flexibleAsi,
           abilityScoreIncreases: asiMap as Record<string, number>,
           ageDescription,
           alignmentDescription,
@@ -109,24 +111,53 @@ export function RaceForm({ species, allLanguages }: Props) {
       <Separator />
 
       {/* Ability Score Increases */}
-      <div className="space-y-2">
-        <label className="text-sm font-medium">Ability Score Increases</label>
-        <p className="text-xs text-muted-foreground">Set the increase for each ability score (0 = no increase).</p>
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
-          {ABILITY_SCORES.map((ability) => (
-            <div key={ability} className="space-y-1 text-center">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{ability}</label>
-              <Input
-                type="number"
-                min={0}
-                max={4}
-                value={asiMap[ability] ?? 0}
-                onChange={(e) => setAsi(ability, Math.max(0, Math.min(4, Number(e.target.value) || 0)))}
-                className="text-center"
-              />
-            </div>
-          ))}
+      <div className="space-y-3">
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium">Ability Score Increases</label>
+          <div className="flex gap-2">
+            {(["fixed", "flexible"] as const).map((mode) => {
+              const active = mode === "flexible" ? flexibleAsi : !flexibleAsi;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => { setFlexibleAsi(mode === "flexible"); touch(); }}
+                  className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
+                    active
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                  }`}
+                >
+                  {mode === "fixed" ? "Fixed" : "Flexible (player chooses)"}
+                </button>
+              );
+            })}
+          </div>
         </div>
+        {flexibleAsi ? (
+          <p className="text-xs text-muted-foreground rounded-md border border-border bg-muted/30 px-3 py-2">
+            Players choose at character creation: +2 to one ability and +1 to another, or +1 to three different abilities.
+          </p>
+        ) : (
+          <div className="space-y-1.5">
+            <p className="text-xs text-muted-foreground">Set the increase for each ability score (0 = no increase).</p>
+            <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+              {ABILITY_SCORES.map((ability) => (
+                <div key={ability} className="space-y-1 text-center">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{ability}</label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={4}
+                    value={asiMap[ability] ?? 0}
+                    onChange={(e) => setAsi(ability, Math.max(0, Math.min(4, Number(e.target.value) || 0)))}
+                    className="text-center"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <Separator />

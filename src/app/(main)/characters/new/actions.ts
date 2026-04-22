@@ -62,6 +62,7 @@ export type CreateCharacterInput = {
   speciesId?: string;
   backgroundId?: string;
   languageSlugs?: string[];
+  speciesAsiChoices?: Record<string, number>;
   baseStr: number;
   baseDex: number;
   baseCon: number;
@@ -85,6 +86,9 @@ export async function createCharacter(input: CreateCharacterInput) {
       baseInt: input.baseInt,
       baseWis: input.baseWis,
       baseCha: input.baseCha,
+      speciesAsiChoices: input.speciesAsiChoices
+        ? JSON.stringify(input.speciesAsiChoices)
+        : null,
       languages: input.languageSlugs?.length
         ? { connect: input.languageSlugs.map((slug) => ({ slug })) }
         : undefined,

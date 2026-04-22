@@ -217,7 +217,9 @@ model Species {
   darkvision  Int?
 
   // JSON object of ability score increases e.g. {"STR": 2, "DEX": 1}
-  abilityScoreIncreases String @default("{}")
+  // Ignored when flexibleAsi is true — player chooses at character creation.
+  abilityScoreIncreases String  @default("{}")
+  flexibleAsi           Boolean @default(false)
   ageDescription        String?
   alignmentDescription  String?
 
@@ -538,6 +540,9 @@ model Character {
   // The player's chosen ASI assignments from their background.
   // JSON object e.g. {"STR": 2, "DEX": 1}
   backgroundAsiChoices String?
+  // Only set when the character's species has flexibleAsi = true.
+  // JSON object e.g. {"STR": 2, "DEX": 1} or {"STR": 1, "DEX": 1, "CON": 1}
+  speciesAsiChoices    String?
 
   // Base ability scores from standard array / point buy / rolled.
   // Background ASIs are tracked separately in backgroundAsiChoices above.

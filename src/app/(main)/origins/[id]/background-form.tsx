@@ -3,13 +3,6 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { updateBackground } from "./actions";
 import type { Background, Tool, ToolCategory } from "@/generated/prisma/client";
 import { Loader2 } from "lucide-react";
@@ -42,15 +35,17 @@ const CATEGORY_LABELS: Record<ToolCategory, string> = {
   MISCELLANEOUS: "Miscellaneous",
 };
 
-type Props = { background: Background; tools: Tool[] };
+const TOOL_CATEGORY_ORDER: ToolCategory[] = ["ARTISAN", "GAMING_SET", "MUSICAL_INSTRUMENT", "MISCELLANEOUS"];
 
-export function BackgroundForm({ background, tools }: Props) {
+type Props = { background: Background; tools: Tool[]; initialToolIds: string[] };
+
+export function BackgroundForm({ background, tools, initialToolIds }: Props) {
   const [name, setName] = useState(background.name);
   const [description, setDescription] = useState(background.description);
   const [skills, setSkills] = useState<string[]>(
     () => JSON.parse(background.skillProficiencies) as string[]
   );
-  const [toolId, setToolId] = useState(background.toolId ?? "");
+  const [toolIds, setToolIds] = useState<string[]>(initialToolIds);
   const [languageCount, setLanguageCount] = useState<0 | 1 | 2>(
     (background.languageCount as 0 | 1 | 2) ?? 0
   );
@@ -66,6 +61,13 @@ export function BackgroundForm({ background, tools }: Props) {
     setSaved(false);
   }
 
+  function toggleTool(id: string) {
+    setToolIds((prev) =>
+      prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
+    );
+    setSaved(false);
+  }
+
   function submit() {
     if (!name.trim()) { setError("Name is required."); return; }
     if (!description.trim()) { setError("Description is required."); return; }
@@ -76,7 +78,7 @@ export function BackgroundForm({ background, tools }: Props) {
           name,
           description,
           skillProficiencies: skills,
-          toolId: toolId || null,
+          toolIds,
           languageCount,
           equipment,
         });
@@ -86,11 +88,6 @@ export function BackgroundForm({ background, tools }: Props) {
       }
     });
   }
-
-  const categories = (["ARTISAN", "GAMING_SET", "MUSICAL_INSTRUMENT", "MISCELLANEOUS"] as ToolCategory[]);
-  const byCategory = Object.fromEntries(
-    categories.map((cat) => [cat, tools.filter((t) => t.category === cat)])
-  ) as Record<ToolCategory, Tool[]>;
 
   return (
     <div className="space-y-6">
@@ -133,35 +130,38 @@ export function BackgroundForm({ background, tools }: Props) {
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium">Tool Proficiency</label>
-        <Select value={toolId || "__none__"} onValueChange={(v) => { setToolId(!v || v === "__none__" ? "" : v); setSaved(false); }}>
-          <SelectTrigger className="w-full">
-            <SelectValue>
-              {(v: string | null) =>
-                v && v !== "__none__"
-                  ? tools.find((t) => t.id === v)?.name ?? "—"
-                  : "None"}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__none__">None</SelectItem>
-            {categories.map((cat) =>
-              byCategory[cat].length > 0 ? (
-                <div key={cat}>
-                  <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
-                    {CATEGORY_LABELS[cat]}
-                  </div>
-                  {byCategory[cat].map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.name}
-                    </SelectItem>
-                  ))}
+      <div className="space-y-2">
+        <label className="text-sm font-medium">Tool Proficiencies</label>
+        <div className="space-y-3">
+          {TOOL_CATEGORY_ORDER.map((cat) => {
+            const group = tools.filter((t) => t.category === cat);
+            if (!group.length) return null;
+            return (
+              <div key={cat} className="space-y-1.5">
+                <p className="text-xs font-medium text-muted-foreground">{CATEGORY_LABELS[cat]}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {group.map((t) => {
+                    const active = toolIds.includes(t.id);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => toggleTool(t.id)}
+                        className={`rounded-md border px-3 py-1 text-sm transition-colors ${
+                          active
+                            ? "border-primary bg-primary/10 text-primary font-medium"
+                            : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                        }`}
+                      >
+                        {t.name}
+                      </button>
+                    );
+                  })}
                 </div>
-              ) : null
-            )}
-          </SelectContent>
-        </Select>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       <div className="space-y-2">

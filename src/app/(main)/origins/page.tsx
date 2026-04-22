@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChevronRight } from "lucide-react";
+import { CreateOriginButton } from "./create-origin-button";
 
 export const dynamic = "force-dynamic";
 
@@ -29,22 +30,23 @@ const SKILL_LABELS: Record<string, string> = {
 export default async function OriginsPage() {
   const backgrounds = await prisma.background.findMany({
     orderBy: { name: "asc" },
-    include: { tool: true },
+    include: { toolProficiencies: { include: { tool: true } } },
   });
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Origins</h1>
-        <p className="text-sm text-muted-foreground">
-          Manage backgrounds and the skills they grant.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">Origins</h1>
+          <p className="text-sm text-muted-foreground">
+            Manage backgrounds and the skills they grant.
+          </p>
+        </div>
+        <CreateOriginButton />
       </div>
 
       {backgrounds.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No backgrounds yet. Create one from the character creation form.
-        </p>
+        <p className="text-sm text-muted-foreground">No origins yet.</p>
       ) : (
         <div className="grid grid-cols-2 gap-4">
           {backgrounds.map((b) => {
@@ -60,9 +62,9 @@ export default async function OriginsPage() {
                           ? skills.map((s) => SKILL_LABELS[s] ?? s).join(", ")
                           : "No skill proficiencies"}
                       </p>
-                      {b.tool && (
+                      {b.toolProficiencies.length > 0 && (
                         <p className="text-xs text-muted-foreground">
-                          Tool: {b.tool.name}
+                          Tools: {b.toolProficiencies.map((tp) => tp.tool.name).join(", ")}
                         </p>
                       )}
                     </div>

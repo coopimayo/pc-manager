@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChevronRight } from "lucide-react";
+import { CreateRaceButton } from "./create-race-button";
 
 export const dynamic = "force-dynamic";
 
@@ -13,17 +14,18 @@ export default async function RacesPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Races</h1>
-        <p className="text-sm text-muted-foreground">
-          Manage species and the languages they grant.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">Races</h1>
+          <p className="text-sm text-muted-foreground">
+            Manage species and the languages they grant.
+          </p>
+        </div>
+        <CreateRaceButton />
       </div>
 
       {species.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No races yet. Create one from the character creation form.
-        </p>
+        <p className="text-sm text-muted-foreground">No races yet.</p>
       ) : (
         <div className="grid grid-cols-2 gap-4">
           {species.map((s) => (

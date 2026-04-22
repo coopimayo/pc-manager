@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import type { ClassFeature } from "@/generated/prisma/client";
 
 export async function updateClass(
@@ -68,4 +69,9 @@ export async function addClassFeature(input: {
 export async function deleteClassFeature(featureId: string, classId: string) {
   await prisma.classFeature.delete({ where: { id: featureId } });
   revalidatePath(`/classes/${classId}`);
+}
+
+export async function deleteClass(id: string) {
+  await prisma.class.delete({ where: { id } });
+  redirect("/classes");
 }

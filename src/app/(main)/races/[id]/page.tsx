@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { Card, CardContent } from "@/components/ui/card";
 import { ArrowLeft } from "lucide-react";
 import { RaceForm } from "./race-form";
+import { DeleteRaceButton } from "./delete-button";
 
 export const dynamic = "force-dynamic";
 
@@ -21,14 +22,14 @@ export default async function RacePage({
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div className="flex items-center gap-3">
-        <Link
-          href="/races"
-          className="text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <h1 className="text-2xl font-bold">{species.name}</h1>
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Link href="/races" className="text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <h1 className="text-2xl font-bold">{species.name}</h1>
+        </div>
+        <DeleteRaceButton id={species.id} name={species.name} />
       </div>
 
       <Card>

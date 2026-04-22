@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 export async function updateSpecies(
   id: string,
@@ -21,4 +22,9 @@ export async function updateSpecies(
   });
   revalidatePath(`/races/${id}`);
   revalidatePath("/races");
+}
+
+export async function deleteSpecies(id: string) {
+  await prisma.species.delete({ where: { id } });
+  redirect("/races");
 }

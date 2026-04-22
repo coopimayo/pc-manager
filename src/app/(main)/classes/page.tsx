@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChevronRight } from "lucide-react";
+import { CreateClassButton } from "./create-class-button";
 
 export const dynamic = "force-dynamic";
 
@@ -13,17 +14,18 @@ export default async function ClassesPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Classes</h1>
-        <p className="text-sm text-muted-foreground">
-          Manage classes and their level-up features.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">Classes</h1>
+          <p className="text-sm text-muted-foreground">
+            Manage classes and their level-up features.
+          </p>
+        </div>
+        <CreateClassButton />
       </div>
 
       {classes.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No classes yet. Create one from the character creation form.
-        </p>
+        <p className="text-sm text-muted-foreground">No classes yet.</p>
       ) : (
         <div className="grid grid-cols-2 gap-4">
           {classes.map((c) => (

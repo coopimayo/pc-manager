@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { ArrowLeft } from "lucide-react";
 import { ClassInfoForm } from "./class-form";
 import { FeatureManager } from "./feature-manager";
+import { DeleteClassButton } from "./delete-button";
 
 export const dynamic = "force-dynamic";
 
@@ -33,11 +34,14 @@ export default async function ClassPage({
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div className="flex items-center gap-3">
-        <Link href="/classes" className="text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <h1 className="text-2xl font-bold">{cls.name}</h1>
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Link href="/classes" className="text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <h1 className="text-2xl font-bold">{cls.name}</h1>
+        </div>
+        <DeleteClassButton id={cls.id} name={cls.name} />
       </div>
 
       <Card>
